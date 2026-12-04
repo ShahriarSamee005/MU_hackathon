@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+/* Sardar design tokens (DESIGN.md §2). Use as bg-bg, bg-surface, text-muted, border-border, text-ai ... */
+@theme {
+  --color-bg: #0b0f14;
+  --color-surface: #121821;
+  --color-surface-2: #1a2230;
+  --color-border: #243041;
+  --color-text: #e6edf3;
+  --color-muted: #8b98a9;
+  --color-accent: #3fb68b;
+  --color-ok: #2ea043;
+  --color-warn: #d29922;
+  --color-bad: #f85149;
+  --color-info: #58a6ff;
+  --color-ai: #a371f7;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+
+  --radius-card: 8px;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+
+/* Numbers: right-aligned, tabular (DESIGN.md §2). */
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
