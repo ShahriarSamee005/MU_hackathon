@@ -2,7 +2,7 @@
   "id": "INC-0004",
   "scenario_id": "F",
   "reading": "corrected",
-  "status": "ATTRIBUTED",
+  "status": "AWAITING_APPROVAL",
   "severity": "SEV-1",
   "severity_reason": "User-visible burn 142.0x on 5m and 142.0x on 1h (sustained) >= tier-1 14.4x; user-visible 4,260/30,000 = 14.20%.",
   "autonomy_level": "L1",
@@ -219,7 +219,93 @@
   },
   "ai": null,
   "injections": [],
-  "plan": null,
+  "plan": {
+    "plan_id": "PLAN-0004",
+    "incident_id": "INC-0004",
+    "actions": [
+      {
+        "action_id": "ACT-0004-1",
+        "ladder_level": "roll_back",
+        "action": "roll_back",
+        "target": "DestinationRule/ledger-service",
+        "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+        "to_value": "200",
+        "idempotency_class": "idempotent",
+        "reversible": true,
+        "reversibility_note": "revert of f3e8d21; re-apply f3e8d21 to undo",
+        "blast_radius": "1 object",
+        "autonomy_required": "L2",
+        "requires_approval": true,
+        "idempotency_key": "INC-0004:roll_back:DestinationRule/ledger-service:trafficPolicy.connectionPool.tcp.maxConnections:200"
+      }
+    ],
+    "guard_results": {
+      "ACT-0004-1": [
+        {
+          "guard": "human_recency",
+          "verdict": "refuse",
+          "reason": "tanvir.ahmed changed this 22 min ago (hold 30 min)",
+          "detail": {
+            "author": "tanvir.ahmed@kolapata.example",
+            "age_minutes": 22.0,
+            "hold_minutes": 30
+          }
+        },
+        {
+          "guard": "emergency_pattern",
+          "verdict": "refuse",
+          "reason": "commit f3e8d21 message matches ^EMERGENCY-",
+          "detail": {
+            "commit": "f3e8d21"
+          }
+        },
+        {
+          "guard": "self_heal_owner",
+          "verdict": "pass",
+          "reason": "no self-heal controller owns this path",
+          "detail": {}
+        },
+        {
+          "guard": "target_value_sanity",
+          "verdict": "pass",
+          "reason": "value to restore is valid",
+          "detail": {}
+        },
+        {
+          "guard": "reversibility",
+          "verdict": "pass",
+          "reason": "idempotent and reversible",
+          "detail": {}
+        },
+        {
+          "guard": "blast_radius",
+          "verdict": "pass",
+          "reason": "1 object",
+          "detail": {}
+        },
+        {
+          "guard": "autonomy",
+          "verdict": "refuse",
+          "reason": "roll_back needs L2; incident is at L1",
+          "detail": {
+            "required": "L2",
+            "current": "L1"
+          }
+        },
+        {
+          "guard": "approval",
+          "verdict": "refuse",
+          "reason": "roll_back requires approval; none recorded",
+          "detail": {
+            "approver_role": "sre"
+          }
+        }
+      ]
+    },
+    "status": "awaiting_approval",
+    "edited_by": null,
+    "edit_note": null
+  },
   "actions": [],
   "verification": null,
   "budget": {
@@ -251,6 +337,18 @@
       "actor": "pipeline",
       "at": "2026-12-03T02:05:00+06:00",
       "note": "SEV-1: User-visible burn 142.0x on 5m and 142.0x on 1h (sustained) >= tier-1 14.4x; user-visible 4,260/30,000 = 14.20%."
+    },
+    {
+      "event_type": "plan_proposed",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "roll_back DestinationRule/ledger-service -> 200"
+    },
+    {
+      "event_type": "approval_requested",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "human_recency: tanvir.ahmed changed this 22 min ago (hold 30 min); emergency_pattern: commit f3e8d21 message matches ^EMERGENCY-"
     }
   ]
 }

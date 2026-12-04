@@ -1,0 +1,227 @@
+"use client";
+
+// Section 4 Act + Verify (DESIGN.md §3 ActionPanel / VerifyResult, APPFLOW §5).
+// Execute and Close look "not ready" with a tooltip until their precondition holds, but a click still asks the
+// API: the API's refusal (APPROVAL_MISSING, NO_VERIFICATION, INVALID_TRANSITION) is shown, never pre-empted.
+// Only degraded mode hard-disables execution (DESIGN.md §5).
+import { useState } from "react";
+import { pendingAction } from "./Decide";
+import { useHealth } from "../HealthProvider";
+import { useToast } from "../Toast";
+import { ops } from "@/lib/data";
+import { burn, dateTimeBst } from "@/lib/format";
+import { actorString, useOperator } from "@/lib/role";
+import type { ActionRecord, IncidentDetail, Verification } from "@/lib/types";
+
+function Check({ label, ok }: { label: string; ok: boolean | undefined }) {
+  const mark = ok === undefined ? "○" : ok ? "✔" : "✖";
+  const tone = ok === undefined ? "text-muted" : ok ? "text-ok" : "text-bad";
+  return (
+    <div className="flex items-baseline gap-2">
+      <span className={`font-mono text-lg font-semibold ${tone}`}>{mark}</span>
+      <span>{label}</span>
+    </div>
+  );
+}
+
+export function VerifyResult({ v }: { v: Verification | null }) {
+  return (
+    <div className="space-y-1">
+      <div className="flex flex-wrap gap-x-8 gap-y-1">
+        <Check label="Cause removed" ok={v?.cause_removed} />
+        <Check label="Symptom resolved" ok={v?.symptom_resolved} />
+      </div>
+      {v ? (
+        <p className="text-xs text-muted">
+          post-action burn <span className="font-mono text-text">{burn(v.post_action_burn)}</span> · {v.note} ·{" "}
+          {dateTimeBst(v.verified_at)}
+        </p>
+      ) : (
+        <p className="text-xs text-muted">Not verified yet.</p>
+      )}
+    </div>
+  );
+}
+
+function Diff({ before, after }: { before: Record<string, unknown>; after: Record<string, unknown> }) {
+  const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  return (
+    <ul className="font-mono text-xs">
+      {keys.map((k) => (
+        <li key={k}>
+          <span className="text-muted">{k.split(".").at(-1)}</span> <span className="text-bad">{String(before[k] ?? "—")}</span> →{" "}
+          <span className="text-ok">{String(after[k] ?? "—")}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ActionRecordLine({ r }: { r: ActionRecord }) {
+  return (
+    <div className="space-y-1 rounded-[8px] border border-border bg-surface-2 px-3 py-2">
+      <p className="text-xs">
+        <span className={r.outcome === "applied" ? "text-ok" : "text-bad"}>{r.outcome}</span>
+        {r.simulated && <span className="ml-1 rounded border border-border px-1 text-muted">simulated</span>} ·{" "}
+        <span className="font-mono">{r.action_id}</span> by <span className="font-mono">{r.actor}</span> · {dateTimeBst(r.executed_at)}
+      </p>
+      <Diff before={r.before} after={r.after} />
+      <p className="truncate font-mono text-[11px] text-muted" title={r.idempotency_key}>
+        key {r.idempotency_key}
+      </p>
+    </div>
+  );
+}
+
+export default function Act({ inc, onChanged }: { inc: IncidentDetail; onChanged: () => void }) {
+  const op = useOperator();
+  const toast = useToast();
+  const { data: health } = useHealth();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [replay, setReplay] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+
+  const plan = inc.plan;
+  const action = plan ? pendingAction(plan) : undefined;
+  if (!plan || !action) return <p className="text-muted">Nothing to execute: no plan.</p>;
+
+  const actor = actorString(op);
+  const record = inc.actions.find((r) => r.idempotency_key === action.idempotency_key);
+  const v = inc.verification;
+  const recovered = !!v && v.cause_removed && v.symptom_resolved;
+  const degraded = health?.mode === "degraded";
+  // same body every time: the plan's deterministic idempotency key makes a resubmit a replay
+  const body = {
+    plan_id: plan.plan_id,
+    action_id: action.action_id,
+    action: action.action,
+    target: action.target,
+    actor,
+    idempotency_key: action.idempotency_key,
+  };
+
+  async function run(name: string, fn: () => Promise<unknown>) {
+    setBusy(name);
+    try {
+      await fn();
+      onChanged();
+    } catch (e) {
+      toast.error(e, name);
+      onChanged(); // a refusal can still write history (e.g. closure_refused)
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const execute = (again: boolean) =>
+    run(again ? "submit again" : "execute", async () => {
+      const rec = await ops.action(inc.id, body);
+      if (rec.replayed) {
+        setReplay(`Replay recorded, no second effect (key ${rec.idempotency_key}).`);
+        toast.info("Replay", "Same idempotency key: the stored result was returned, nothing ran twice.");
+      } else {
+        setReplay(null);
+        toast.ok("Executed", `${action.action} ${action.target} (simulated)`);
+      }
+    });
+
+  const verify = () =>
+    run("verify", async () => {
+      const res = await ops.verify(inc.id, actor);
+      const good = res.cause_removed && res.symptom_resolved;
+      (good ? toast.ok : toast.info)("Verified", `cause removed ${res.cause_removed ? "✔" : "✖"} · symptom resolved ${res.symptom_resolved ? "✔" : "✖"}`);
+    });
+
+  const close = () =>
+    run("close", async () => {
+      await ops.close(inc.id, { actor, role: op.role, note: note.trim() });
+      toast.ok("Resolved", `closed by ${actor}`);
+      setNote("");
+    });
+
+  const btn = "h-8 rounded-[8px] border px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40";
+  const notReady = "border-dashed border-border text-muted";
+  const canExecute = inc.status === "EXECUTING" && !record;
+  const executeTitle = degraded
+    ? "degraded: read-only, execution disabled"
+    : record
+      ? "already executed: use Submit again to replay the same key"
+      : canExecute
+        ? `POST /actions · key ${action.idempotency_key}`
+        : `not ready (${inc.status}): needs an approved plan; the API will refuse`;
+  const closeTitle = recovered ? "close: human sign-off (POST /closure)" : "Verify first: Close needs a recovered verification; the API will refuse";
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={degraded || busy !== null}
+          onClick={() => execute(false)}
+          title={executeTitle}
+          className={`${btn} ${canExecute ? "border-accent text-accent hover:bg-accent/10" : notReady}`}
+        >
+          {busy === "execute" ? "Executing…" : "Execute"}
+        </button>
+        <button
+          type="button"
+          disabled={degraded || !record || busy !== null}
+          onClick={() => execute(true)}
+          title={record ? "send the same request again (same idempotency key)" : "nothing executed yet"}
+          className={`${btn} border-border text-text hover:border-accent`}
+        >
+          {busy === "submit again" ? "Submitting…" : "Submit again"}
+        </button>
+        <button
+          type="button"
+          disabled={busy !== null || inc.status !== "VERIFYING"}
+          onClick={verify}
+          title={inc.status === "VERIFYING" ? "POST /verification" : `verify runs after execution (now ${inc.status})`}
+          className={`${btn} border-info text-info hover:bg-info/10`}
+        >
+          {busy === "verify" ? "Verifying…" : "Verify"}
+        </button>
+        <span className="mx-1 h-6 w-px bg-border" aria-hidden />
+        <input
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="closing note"
+          className="h-8 w-48 rounded-[8px] border border-border bg-bg px-2 text-sm"
+          aria-label="Closing note"
+        />
+        <button
+          type="button"
+          disabled={busy !== null || inc.status === "RESOLVED"}
+          onClick={close}
+          title={inc.status === "RESOLVED" ? "already resolved" : closeTitle}
+          aria-disabled={!recovered}
+          className={`${btn} ${recovered ? "border-ok text-ok hover:bg-ok/10" : notReady}`}
+        >
+          {busy === "close" ? "Closing…" : "Close"}
+        </button>
+      </div>
+      {degraded && <p className="text-xs text-warn">degraded: read-only · execution disabled</p>}
+      {replay && (
+        <p role="status" className="rounded-[8px] border border-info/60 bg-info/10 px-3 py-1.5 text-sm text-info">
+          {replay}
+        </p>
+      )}
+
+      {inc.actions.length > 0 && (
+        <div className="space-y-2">
+          {inc.actions.map((r) => (
+            <ActionRecordLine key={r.idempotency_key} r={r} />
+          ))}
+        </div>
+      )}
+
+      <VerifyResult v={v} />
+      {inc.status === "RESOLVED" && inc.budget && (
+        <p className="text-sm text-ok">
+          Resolved · budget consumed <span className="font-mono">{inc.budget.consumed.toLocaleString("en-US")}</span> requests (
+          {inc.budget.consumed_pct}%)
+        </p>
+      )}
+    </div>
+  );
+}

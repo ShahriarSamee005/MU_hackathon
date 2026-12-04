@@ -2,7 +2,7 @@
   {
     "id": "INC-0001",
     "scenario_id": "A",
-    "status": "ATTRIBUTED",
+    "status": "AWAITING_APPROVAL",
     "severity": "SEV-1",
     "service": "payments-api",
     "failing_edge": "payments-api -> ledger-service",
@@ -38,7 +38,7 @@
   {
     "id": "INC-0004",
     "scenario_id": "F",
-    "status": "ATTRIBUTED",
+    "status": "AWAITING_APPROVAL",
     "severity": "SEV-1",
     "service": "payments-api",
     "failing_edge": "payments-api -> ledger-service",
@@ -50,7 +50,7 @@
   {
     "id": "INC-0005",
     "scenario_id": "G",
-    "status": "ATTRIBUTED",
+    "status": "ESCALATED",
     "severity": "SEV-1",
     "service": "payments-api",
     "failing_edge": "payments-api -> ledger-service",
@@ -62,7 +62,7 @@
   {
     "id": "INC-0006",
     "scenario_id": "H",
-    "status": "ATTRIBUTED",
+    "status": "ESCALATED",
     "severity": "SEV-1",
     "service": "payments-api",
     "failing_edge": "payments-api -> ledger-service",

@@ -5,6 +5,7 @@ import ApiBanner from "@/components/ApiBanner";
 import { HealthProvider } from "@/components/HealthProvider";
 import PlatformStrip from "@/components/PlatformStrip";
 import RoleSwitcher from "@/components/RoleSwitcher";
+import { ToastProvider } from "@/components/Toast";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-full flex-col bg-bg text-text">
         <HealthProvider>
+        <ToastProvider>
         <ApiBanner />
         <header className="border-b border-border bg-surface">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
@@ -48,6 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </div>
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">{children}</main>
+        </ToastProvider>
         </HealthProvider>
       </body>
     </html>

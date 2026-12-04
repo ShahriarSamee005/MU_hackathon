@@ -2,7 +2,7 @@
 
 // SWR-style polling without a new dependency (AGENTS.md rule 11).
 // Keeps the last good data when a poll fails, so the UI can say "showing last data from hh:mm".
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { POLL_MS } from "./config";
 
 export interface PollState<T> {
@@ -11,10 +11,16 @@ export interface PollState<T> {
   loading: boolean;
   /** time of the last successful fetch (ms since epoch) */
   updatedAt: number | undefined;
+  /** fetch now (after a POST), without waiting for the next tick */
+  refresh: () => void;
 }
 
+type Stored<T> = Omit<PollState<T>, "refresh"> & { key: string | null };
+
 export function usePoll<T>(key: string | null, fetcher: () => Promise<T>, intervalMs = POLL_MS): PollState<T> {
-  const [state, setState] = useState<PollState<T> & { key: string | null }>({
+  const [nonce, setNonce] = useState(0);
+  const refresh = useCallback(() => setNonce((n) => n + 1), []);
+  const [state, setState] = useState<Stored<T>>({
     key,
     data: undefined,
     error: undefined,
@@ -46,9 +52,9 @@ export function usePoll<T>(key: string | null, fetcher: () => Promise<T>, interv
       alive = false;
       clearTimeout(timer);
     };
-  }, [key, intervalMs]);
+  }, [key, intervalMs, nonce]);
 
   // A new key shows loading until its first result arrives (no stale data from another key).
-  if (state.key !== key) return { data: undefined, error: undefined, loading: key !== null, updatedAt: undefined };
-  return state;
+  if (state.key !== key) return { data: undefined, error: undefined, loading: key !== null, updatedAt: undefined, refresh };
+  return { ...state, refresh };
 }

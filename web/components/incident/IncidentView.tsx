@@ -1,14 +1,17 @@
 "use client";
 
-// Incident page (DESIGN.md §4.2). P1: header, one-line summary, 1 Observe, 2 Attribute.
-// Sections 3–5 are placeholders until P3.
+// Incident page (DESIGN.md §4.2): header, one-line summary, 1 Observe, 2 Attribute, 3 Decide, 4 Act + Verify, 5 History.
+// Polls GET /incidents/{id}; every write refreshes at once.
 import Link from "next/link";
+import Act from "./Act";
 import { AIReading, InjectionBanner } from "./AIReading";
 import AttributionCard from "./AttributionCard";
 import BurnGauge from "./BurnGauge";
+import Decide from "./Decide";
 import { EvidenceDrawerProvider } from "./Evidence";
 import ExclusionWaterfall from "./ExclusionWaterfall";
 import TierTable from "./TierTable";
+import Timeline from "./Timeline";
 import { Section, SeverityBadge, SkeletonRows, Stat, StatusPill } from "../ui";
 import { ApiError } from "@/lib/api";
 import { getIncident } from "@/lib/data";
@@ -62,7 +65,7 @@ function Placeholder({ text }: { text: string }) {
 }
 
 export default function IncidentView({ id }: { id: string }) {
-  const { data: inc, error, loading, updatedAt } = usePoll(`incident:${id}`, () => getIncident(id));
+  const { data: inc, error, loading, updatedAt, refresh } = usePoll(`incident:${id}`, () => getIncident(id));
 
   if (loading && !inc) {
     return (
@@ -148,25 +151,13 @@ export default function IncidentView({ id }: { id: string }) {
         </Section>
 
         <Section title="3 Decide">
-          <Placeholder text="Plan, safety chain and approvals: P3." />
+          <Decide inc={inc} onChanged={refresh} />
         </Section>
         <Section title="4 Act + Verify">
-          <Placeholder text="Execute, verify and close: P3." />
+          <Act inc={inc} onChanged={refresh} />
         </Section>
         <Section title="5 History">
-          {inc.history.length ? (
-            <ul className="space-y-0.5 font-mono text-xs">
-              {inc.history.map((h, i) => (
-                <li key={i}>
-                  <span className="text-muted">{dateTimeBst(h.at)}</span> <span className="text-info">{h.actor}</span>{" "}
-                  {h.event_type}
-                  {h.note && <span className="text-muted"> · {h.note}</span>}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Placeholder text="No events yet." />
-          )}
+          <Timeline history={inc.history} />
         </Section>
       </div>
     </EvidenceDrawerProvider>

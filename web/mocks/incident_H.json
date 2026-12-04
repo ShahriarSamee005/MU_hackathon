@@ -2,7 +2,7 @@
   "id": "INC-0006",
   "scenario_id": "H",
   "reading": "corrected",
-  "status": "ATTRIBUTED",
+  "status": "ESCALATED",
   "severity": "SEV-1",
   "severity_reason": "User-visible burn 656.8x on 5m and 656.8x on 1h (sustained) >= tier-1 14.4x; user-visible 19,704/30,000 = 65.68%.",
   "autonomy_level": "L1",
@@ -208,7 +208,89 @@
   },
   "ai": null,
   "injections": [],
-  "plan": null,
+  "plan": {
+    "plan_id": "PLAN-0006",
+    "incident_id": "INC-0006",
+    "actions": [
+      {
+        "action_id": "ACT-0006-1",
+        "ladder_level": "roll_back",
+        "action": "roll_back",
+        "target": "DestinationRule/ledger-service",
+        "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+        "to_value": "0",
+        "idempotency_class": "idempotent",
+        "reversible": true,
+        "reversibility_note": "revert of b7a6c90; re-apply b7a6c90 to undo",
+        "blast_radius": "1 object",
+        "autonomy_required": "L2",
+        "requires_approval": true,
+        "idempotency_key": "INC-0006:roll_back:DestinationRule/ledger-service:trafficPolicy.connectionPool.tcp.maxConnections:0"
+      }
+    ],
+    "guard_results": {
+      "ACT-0006-1": [
+        {
+          "guard": "human_recency",
+          "verdict": "pass",
+          "reason": "no human change inside the 30 min hold",
+          "detail": {}
+        },
+        {
+          "guard": "emergency_pattern",
+          "verdict": "pass",
+          "reason": "commit message does not match ^EMERGENCY-",
+          "detail": {}
+        },
+        {
+          "guard": "self_heal_owner",
+          "verdict": "pass",
+          "reason": "no self-heal controller owns this path",
+          "detail": {}
+        },
+        {
+          "guard": "target_value_sanity",
+          "verdict": "refuse",
+          "reason": "value to restore is 0: a connection limit must be > 0 (prior revision is also broken)",
+          "detail": {
+            "to_value": "0"
+          }
+        },
+        {
+          "guard": "reversibility",
+          "verdict": "pass",
+          "reason": "idempotent and reversible",
+          "detail": {}
+        },
+        {
+          "guard": "blast_radius",
+          "verdict": "pass",
+          "reason": "1 object",
+          "detail": {}
+        },
+        {
+          "guard": "autonomy",
+          "verdict": "refuse",
+          "reason": "roll_back needs L2; incident is at L1",
+          "detail": {
+            "required": "L2",
+            "current": "L1"
+          }
+        },
+        {
+          "guard": "approval",
+          "verdict": "refuse",
+          "reason": "roll_back requires approval; none recorded",
+          "detail": {
+            "approver_role": "sre"
+          }
+        }
+      ]
+    },
+    "status": "escalated",
+    "edited_by": null,
+    "edit_note": null
+  },
   "actions": [],
   "verification": null,
   "budget": {
@@ -240,6 +322,18 @@
       "actor": "pipeline",
       "at": "2026-12-03T02:05:00+06:00",
       "note": "SEV-1: User-visible burn 656.8x on 5m and 656.8x on 1h (sustained) >= tier-1 14.4x; user-visible 19,704/30,000 = 65.68%."
+    },
+    {
+      "event_type": "plan_proposed",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "roll_back DestinationRule/ledger-service -> 0"
+    },
+    {
+      "event_type": "incident_escalated",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "target_value_sanity: value to restore is 0: a connection limit must be > 0 (prior revision is also broken)"
     }
   ]
 }

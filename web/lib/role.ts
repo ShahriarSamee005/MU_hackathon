@@ -1,4 +1,5 @@
 // Operator role + actor name, kept in localStorage (all access wrapped in try/catch).
+import { useSyncExternalStore } from "react";
 import type { Role } from "./types";
 
 export const ROLES: { value: Role; label: string }[] = [
@@ -78,4 +79,9 @@ export function subscribeOperator(listener: () => void): () => void {
 /** Actor string for API requests, e.g. "role:sre:tanvir" (SCHEMA.md §3 events.actor). */
 export function actorString(op: Operator): string {
   return `role:${op.role}:${op.name.trim() || "anonymous"}`;
+}
+
+/** Current operator in a client component; every POST sends actor + role from here (APPFLOW §4). */
+export function useOperator(): Operator {
+  return useSyncExternalStore(subscribeOperator, getOperator, getServerOperator);
 }
