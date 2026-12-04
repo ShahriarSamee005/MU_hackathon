@@ -1,13 +1,21 @@
-"""GET /health answers {"api": "ok"} (Prompt A0 VERIFY). Also guards against dependency breakage: a broken
-FastAPI/OpenTelemetry pairing turns every request into a 500."""
+"""GET /health (SCHEMA.md §4.1) and CORS. Also guards against dependency breakage: a broken FastAPI/OpenTelemetry
+pairing turns every request into a 500. Uses a test app on a temporary database, never api/data/sardar.db."""
+import tempfile
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.adapters.rules_reasoning import RulesReasoning
+from app.main import create_app
+
+app = create_app(db_path=str(Path(tempfile.mkdtemp()) / "health.db"), reasoning_factory=lambda _: RulesReasoning())
 
 
 def test_health_ok():
     client = TestClient(app)
-    assert client.get("/health").json() == {"api": "ok"}
+    body = client.get("/health").json()
+    assert body["api"] == "ok" and body["db"] == "ok" and body["mode"] in ("normal", "degraded")
+    assert body["ai"] == {"adapter": "rules", "available": True}
     assert client.get("/no-such-route").status_code == 404
 
 

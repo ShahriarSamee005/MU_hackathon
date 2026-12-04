@@ -122,6 +122,8 @@ EventType = Literal[
     "no_page_recorded", "guardrail_rejected", "injection_flagged", "ai_unavailable", "ai_analysis_recorded",
     "correction_recorded", "autonomy_changed", "kill_switch_changed", "closure_refused", "verification_failed",
     "incident_reopened",
+    # proposed [CONTRACT] addition (P3): a human's approve / reject / escalate decision on a plan or action
+    "approval_recorded",
 ]
 INCIDENT_STATUSES: tuple[str, ...] = get_args(IncidentStatus)
 EVENT_TYPES: tuple[str, ...] = get_args(EventType)
