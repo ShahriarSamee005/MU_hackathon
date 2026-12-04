@@ -4,6 +4,7 @@
 // API mode: disabled with "API not connected" while /health fails. Mock mode: "run" resets that sample.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import ReseedControl from "./ReseedControl";
 import { useHealth } from "../HealthProvider";
 import { useToast } from "../Toast";
 import { USE_MOCKS, SCENARIO_BUTTONS } from "@/lib/config";
@@ -50,6 +51,9 @@ export default function ScenarioRunner() {
         ) : (
           !apiUp && !loading && <span className="text-xs text-bad">API not connected</span>
         )}
+        <div className="ml-auto">
+          <ReseedControl />
+        </div>
       </div>
     </div>
   );

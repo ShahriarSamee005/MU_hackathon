@@ -4,6 +4,9 @@ import type {
   ActionRecord,
   ApiErrorBody,
   ApiErrorCode,
+  ConfigPatch,
+  ConfigUpdate,
+  ConfigView,
   Health,
   HistoryEvent,
   IncidentDetail,
@@ -91,8 +94,8 @@ export const api = {
   runScenario: (id: string, reading?: Reading) =>
     request<{ incident_id: string }>("POST", `/scenarios/${enc(id)}/run`, reading ? { reading } : {}),
   reseed: (seed: number) => request<{ fixtures_dir: string; seed: number }>("POST", "/fixtures/reseed", { seed }),
-  getConfig: () => request<{ slo: Record<string, unknown>; agent: Record<string, unknown> }>("GET", "/config"),
-  putConfig: (patch: Record<string, unknown>) => request<Record<string, unknown>>("PUT", "/config", patch),
+  getConfig: () => request<ConfigView>("GET", "/config"),
+  putConfig: (patch: ConfigPatch) => request<ConfigUpdate>("PUT", "/config", patch),
 
   incidents: (filter: { status?: string; severity?: string } = {}) => {
     const qs = new URLSearchParams(Object.entries(filter).filter(([, v]) => v) as [string, string][]);
