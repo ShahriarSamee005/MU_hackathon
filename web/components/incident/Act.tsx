@@ -43,7 +43,10 @@ export function VerifyResult({ v }: { v: Verification | null }) {
 }
 
 function Diff({ before, after }: { before: Record<string, unknown>; after: Record<string, unknown> }) {
-  const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  // only what changed (A's records also repeat target and field on both sides)
+  const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
+    (k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]),
+  );
   return (
     <ul className="font-mono text-xs">
       {keys.map((k) => (
@@ -81,12 +84,16 @@ export default function Act({ inc, onChanged }: { inc: IncidentDetail; onChanged
   const [note, setNote] = useState("");
 
   const plan = inc.plan;
-  if (!plan || plan.actions.length === 0) return <p className="text-muted">Nothing to execute: no plan.</p>;
+  // the escalate rung is never executed (it is the ladder's fallback: POST /approvals decision=escalate)
+  const runnable = plan ? plan.actions.filter((a) => a.ladder_level !== "escalate") : [];
+  if (!plan || runnable.length === 0) {
+    return <p className="text-muted">Nothing to execute{plan ? ": the plan only escalates to a human." : ": no plan."}</p>;
+  }
 
   const actor = actorString(op);
   const done = new Set(inc.actions.map((r) => r.idempotency_key));
-  const remaining = plan.actions.filter((a) => !done.has(a.idempotency_key));
-  const executed = plan.actions.filter((a) => done.has(a.idempotency_key));
+  const remaining = runnable.filter((a) => !done.has(a.idempotency_key));
+  const executed = runnable.filter((a) => done.has(a.idempotency_key));
   const v = inc.verification;
   const recovered = !!v && v.cause_removed && v.symptom_resolved;
   const degraded = health?.mode === "degraded";
@@ -115,7 +122,7 @@ export default function Act({ inc, onChanged }: { inc: IncidentDetail; onChanged
   /** Execute: every action not yet run, in plan order; stops at the first refusal. */
   const execute = () =>
     run("execute", async () => {
-      const todo = remaining.length ? remaining : plan.actions; // nothing left: ask anyway, the API answers
+      const todo = remaining.length ? remaining : runnable; // nothing left: ask anyway, the API answers
       for (const a of todo) {
         const rec = await ops.action(inc.id, bodyFor(a));
         if (rec.replayed) toast.info("Replay", `${a.action_id} was already applied: no second effect`);
@@ -175,7 +182,7 @@ export default function Act({ inc, onChanged }: { inc: IncidentDetail; onChanged
           title={executeTitle}
           className={`${btn} ${canExecute ? "border-accent text-accent hover:bg-accent/10" : notReady}`}
         >
-          {busy === "execute" ? "Executing…" : `Execute${plan.actions.length > 1 ? ` (${executed.length}/${plan.actions.length} done)` : ""}`}
+          {busy === "execute" ? "Executing…" : `Execute${runnable.length > 1 ? ` (${executed.length}/${runnable.length} done)` : ""}`}
         </button>
         <button
           type="button"

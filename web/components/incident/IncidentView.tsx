@@ -113,7 +113,7 @@ export default function IncidentView({ id }: { id: string }) {
                 Budget used <span className="font-mono text-text">{budgetPct(inc.budget.consumed_pct, { used: inc.budget.consumed })}</span>
                 {" · "}remaining <span className="font-mono text-text">{budgetPct(inc.budget.remaining_pct, { used: inc.budget.consumed, remaining: true })}</span>
                 {" · "}
-                <span className="font-mono">{int(inc.budget.consumed)}</span> bad requests
+                <span className="font-mono">{inc.budget.consumed == null ? "—" : int(inc.budget.consumed)}</span> bad requests
               </span>
             )
           }

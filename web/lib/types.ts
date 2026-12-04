@@ -456,13 +456,12 @@ export interface IncidentDetail {
   history: HistoryEvent[];
 }
 
-/**
- * GET /incidents list item. SCHEMA.md names IncidentSummary but does not list its
- * fields; these follow the Command Center wireframe (DESIGN.md §4.1). Confirm with A.
- */
+/** GET /incidents list item, as A's P3 API sends it. */
 export interface IncidentSummary {
   id: string;
   scenario_id: string;
+  reading?: Reading | string;
+  manual_review?: boolean;
   status: IncidentStatus;
   severity: Severity | null;
   service?: string;

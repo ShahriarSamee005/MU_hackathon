@@ -22,15 +22,22 @@ const KIND_TEXT: Record<GuardKind, string> = { hold: "held", block: "blocked", s
 
 const short = (field: string | null) => (field ? field.split(".").at(-1) : "");
 
+/** A's reasons start with the guard name ("human_recency: ..."); the UI already shows it, so drop the prefix. */
+export const reasonText = (g: GuardResult) => (g.reason.startsWith(`${g.guard}: `) ? g.reason.slice(g.guard.length + 2) : g.reason);
+
+/** Same chain for every action? Verdicts and refusal reasons must match; pass reasons name each action's own value. */
+const chainKey = (gs: GuardResult[]) =>
+  JSON.stringify(gs.map((g) => [g.guard, g.verdict, g.verdict === "refuse" ? g.reason : "", guardKind(g)]));
+
 /** Guards in the API's order (the 8 from TECHSPEC §8.2, then ai_intent_caution); refusals listed under the strip. */
-export function SafetyChainStrip({ guards }: { guards: GuardResult[] }) {
+export function SafetyChainStrip({ guards, merged = false }: { guards: GuardResult[]; merged?: boolean }) {
   const lifted = approvalLifted(guards);
   const refused = guards.filter((g) => g.verdict === "refuse");
   const tone = (g: GuardResult) => {
     if (g.verdict === "pass") return "border-ok/50 bg-ok/10 text-ok";
     const kind = guardKind(g);
-    if (kind === "hold") return lifted ? "border-warn/50 text-warn line-through decoration-1" : "border-warn/70 bg-warn/15 font-semibold text-warn";
-    return "border-bad/70 bg-bad/15 font-semibold text-bad"; // block, stop, or no kind given
+    if (kind === "hold" && lifted) return "border-warn/50 text-warn line-through decoration-1";
+    return "border-bad/70 bg-bad/15 font-semibold text-bad"; // DESIGN §3: refuse = red (hold, block, stop)
   };
   return (
     <div className="space-y-2">
@@ -39,7 +46,7 @@ export function SafetyChainStrip({ guards }: { guards: GuardResult[] }) {
           const kind = guardKind(g);
           const state = g.verdict === "pass" ? "pass" : kind === "hold" && lifted ? "held, lifted by approval" : kind ? KIND_TEXT[kind] : "refused";
           return (
-            <li key={`${g.guard}-${i}`} title={`${g.guard} (${state}): ${g.reason}`} className={`rounded border px-1.5 py-0.5 font-mono text-xs ${tone(g)}`}>
+            <li key={`${g.guard}-${i}`} title={merged && g.verdict === "pass" ? `${g.guard}: pass for every action` : `${g.guard} (${state}): ${reasonText(g)}`} className={`rounded border px-1.5 py-0.5 font-mono text-xs ${tone(g)}`}>
               <span className="text-muted">{i + 1}</span> {g.guard} {g.verdict === "pass" ? "✔" : "✖"}
             </li>
           );
@@ -51,17 +58,17 @@ export function SafetyChainStrip({ guards }: { guards: GuardResult[] }) {
             const kind = guardKind(g);
             const liftedHold = kind === "hold" && lifted;
             return (
-              <li key={`${g.guard}-${i}`} className={kind === "hold" ? "text-warn" : "text-bad"}>
+              <li key={`${g.guard}-${i}`} className={liftedHold ? "text-warn" : "text-bad"}>
                 ✖ <span className="font-mono">{g.guard}</span>
                 {kind && <span className="ml-1 rounded border border-current px-1 text-[10px] uppercase">{liftedHold ? "lifted" : KIND_TEXT[kind]}</span>}
-                : <span className={liftedHold ? "text-muted" : "text-text"}>{g.reason}</span>
+                : <span className={liftedHold ? "text-muted" : "text-text"}>{reasonText(g)}</span>
               </li>
             );
           })}
         </ul>
       )}
       {lifted && refused.some((g) => guardKind(g) === "hold") && (
-        <p className="text-xs text-muted">{guards.find((g) => g.guard === "approval")?.reason}</p>
+        <p className="text-xs text-muted">{(() => { const a = guards.find((g) => g.guard === "approval"); return a ? reasonText(a) : null; })()}</p>
       )}
     </div>
   );
@@ -85,8 +92,10 @@ function ActionMeta({ a }: { a: PlannedAction }) {
 }
 
 export function LadderPlan({ plan }: { plan: RemediationPlan }) {
+  const runnable = plan.actions.filter((a) => a.ladder_level !== "escalate");
   const strips = plan.actions.map((a) => plan.guard_results[a.action_id] ?? []);
-  const same = strips.length > 1 && strips.every((g) => JSON.stringify(g) === JSON.stringify(strips[0]));
+  const ran = runnable.map((a) => plan.guard_results[a.action_id] ?? []);
+  const same = ran.length > 1 && ran.every((g) => chainKey(g) === chainKey(ran[0]));
   return (
     <div className="space-y-4">
       <ol className="space-y-4">
@@ -102,16 +111,22 @@ export function LadderPlan({ plan }: { plan: RemediationPlan }) {
                 </span>
               )}
             </div>
-            <ActionMeta a={a} />
-            <p className="text-xs text-muted">{a.reversibility_note}</p>
-            {!same && <SafetyChainStrip guards={strips[i]} />}
+            {a.ladder_level === "escalate" ? (
+              <p className="text-xs text-muted">Fallback rung: not executed. If the steps above are refused or fail, a human owns it.</p>
+            ) : (
+              <>
+                <ActionMeta a={a} />
+                <p className="text-xs text-muted">{a.reversibility_note}</p>
+              </>
+            )}
+            {!same && a.ladder_level !== "escalate" && strips[i].length > 0 && <SafetyChainStrip guards={strips[i]} />}
           </li>
         ))}
       </ol>
       {same && (
         <div className="space-y-1">
-          <p className="text-xs text-muted">Safety chain (same for all {plan.actions.length} actions)</p>
-          <SafetyChainStrip guards={strips[0]} />
+          <p className="text-xs text-muted">Safety chain (same for all {ran.length} actions)</p>
+          <SafetyChainStrip guards={ran[0]} merged />
         </div>
       )}
     </div>
@@ -153,7 +168,7 @@ export default function Decide({ inc, onChanged }: { inc: IncidentDetail; onChan
         role: op.role,
         rationale: rationale.trim(),
       });
-      toast.ok(decision === "approve" ? "Approved" : "Rejected", `${plan!.plan_id} (${plan!.actions.length} action${plan!.actions.length > 1 ? "s" : ""}) · by ${actor}`);
+      toast.ok(decision === "approve" ? "Approved" : "Rejected", `${plan!.plan_id} · by ${actor}`);
       setRationale("");
       onChanged();
     } catch (e) {

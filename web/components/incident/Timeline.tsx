@@ -49,21 +49,46 @@ function parse(json: string | null | undefined): Record<string, unknown> | null 
   }
 }
 
-const show = (v: unknown) => (v === undefined || v === null ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v));
+/** Short, readable value: long text clipped, lists and objects summarised (A's events can carry whole guard chains). */
+function show(v: unknown): string {
+  if (v === undefined || v === null) return "—";
+  if (Array.isArray(v)) {
+    if (v.every((x) => typeof x !== "object" || x === null)) return clip(v.join(", "));
+    return `[${v.length} item${v.length === 1 ? "" : "s"}]`;
+  }
+  if (typeof v === "object") return `{${Object.keys(v).length} fields}`;
+  return clip(String(v));
+}
+const clip = (t: string, n = 90) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
+const MAX_KEYS = 5;
 
-function Diff({ before, after }: { before: Record<string, unknown> | null; after: Record<string, unknown> | null }) {
+function Diff({ before, after, note }: { before: Record<string, unknown> | null; after: Record<string, unknown> | null; note: string | null }) {
   if (!before && !after) return null;
   const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])];
-  const changed = keys.filter((k) => show(before?.[k]) !== show(after?.[k]));
+  const changed = keys.filter((k) => {
+    const a = show(after?.[k]);
+    return show(before?.[k]) !== a && !(note && a !== "—" && note.includes(a)); // skip what the note already says
+  });
   if (!changed.length) return null;
+  const shown = changed.slice(0, MAX_KEYS);
   return (
     <ul className="mt-0.5 font-mono text-[11px]">
-      {changed.map((k) => (
-        <li key={k}>
-          <span className="text-muted">{k.split(".").at(-1)}</span> <span className="text-bad">{show(before?.[k])}</span> →{" "}
-          <span className="text-ok">{show(after?.[k])}</span>
-        </li>
-      ))}
+      {shown.map((k) => {
+        const had = before?.[k] !== undefined && before?.[k] !== null;
+        return (
+          <li key={k} className="truncate">
+            <span className="text-muted">{k.split(".").at(-1)}</span>{" "}
+            {had ? (
+              <>
+                <span className="text-bad">{show(before?.[k])}</span> → <span className="text-ok">{show(after?.[k])}</span>
+              </>
+            ) : (
+              <span className="text-text">{show(after?.[k])}</span>
+            )}
+          </li>
+        );
+      })}
+      {changed.length > MAX_KEYS && <li className="text-muted">+{changed.length - MAX_KEYS} more</li>}
     </ul>
   );
 }
@@ -81,11 +106,11 @@ export default function Timeline({ history }: { history: HistoryEvent[] }) {
             <div className="flex flex-wrap items-baseline gap-x-2 text-xs">
               <span className="text-muted">{dateTimeBst(h.at)}</span>
               <span className={`rounded border px-1 font-mono text-[10px] ${b.cls}`}>{b.text}</span>
-              {kind !== "pipeline" && <span className="font-mono text-muted">{actorLabel(h.actor)}</span>}
+              {(kind === "human" || kind === "other") && <span className="font-mono text-muted">{actorLabel(h.actor)}</span>}
               <span className={`font-mono ${eventTone(h.event_type)}`}>{h.event_type}</span>
             </div>
             {h.note && <p className="text-sm">{h.note}</p>}
-            <Diff before={h.before ?? parse(h.before_json)} after={h.after ?? parse(h.after_json)} />
+            <Diff before={h.before ?? parse(h.before_json)} after={h.after ?? parse(h.after_json)} note={h.note} />
           </li>
         );
       })}

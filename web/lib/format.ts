@@ -16,7 +16,8 @@ export const pctNum = (p: number, digits = 2) => `${p.toFixed(digits)}%`;
 
 /** Error-budget percentages arrive rounded to 2 decimals (SCHEMA budget.*_pct): never show more digits than that.
  *  A non-zero amount that rounds to 0.00 shows "<0.01%" (used) or ">99.99%" (remaining), not a false 0 or 100. */
-export function budgetPct(p: number, { used = 0, remaining = false } = {}): string {
+export function budgetPct(p: number | null | undefined, { used = 0, remaining = false } = {}): string {
+  if (p === null || p === undefined || Number.isNaN(p)) return "—"; // pipeline still running
   if (remaining) return p >= 100 && used > 0 ? ">99.99%" : pctNum(p);
   return p < 0.01 && (p > 0 || used > 0) ? "<0.01%" : pctNum(p);
 }
