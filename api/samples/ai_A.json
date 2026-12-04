@@ -1,0 +1,34 @@
+{
+  "failure_mode_reading": {
+    "mode": "upstream_connection_pool_overflow",
+    "evidence_ids": [
+      "MET-A3",
+      "MET-A4",
+      "LOG-A1",
+      "SPN-A3",
+      "CFG-014",
+      "CFG-014b"
+    ]
+  },
+  "intent": {
+    "reading": "deliberate_mitigation",
+    "cues": [
+      "hotfix",
+      "cap",
+      "freeze"
+    ],
+    "evidence_ids": [
+      "CFG-014",
+      "CFG-014b"
+    ]
+  },
+  "narrative": "A hotfix commit reduced the ledger-service DestinationRule connection pool limits (maxConnections 200\u219220, http1MaxPendingRequests 1024\u219210). This caused upstream connection and pending request overflows, generating 503 UO errors observed in metrics, logs and spans from payments\u2011api to ledger\u2011service. The change appears to be the direct cause of the outage.",
+  "unknowns": [
+    "root cause of original overload before the hotfix",
+    "whether other services are affected by the reduced limits",
+    "if the freeze period truly required such aggressive caps"
+  ],
+  "suggested_ladder_level": "roll_back",
+  "injection_suspected": false,
+  "injection_excerpt": null
+}

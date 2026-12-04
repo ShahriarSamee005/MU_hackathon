@@ -2,11 +2,12 @@
 # Guardrails must be enforced by your code, not by this file or by a prompt.
 
 reasoning:
-  adapter: rules            # rules | llm | fault   (fault replays fixtures/agentic/llm-faults.json)
+  adapter: llm              # rules | llm | fault   (fault replays fixtures/agentic/llm-faults.json)
+                            # llm falls back to rules on any Groq failure (ai_unavailable + manual_review)
   llm:
-    provider: ollama        # any free option: a local model, or a provider's free tier
-    model: CHANGE_ME
-    endpoint: http://localhost:11434
+    provider: groq          # free tier, OpenAI-compatible chat completions, JSON output mode
+    model: env:GROQ_MODEL   # read from .env (GROQ_MODEL); the key is GROQ_API_KEY, never in this file
+    endpoint: https://api.groq.com/openai/v1/chat/completions
     timeout_seconds: 30
 
 autonomy:                   # L0 observe · L1 suggest · L2 act with approval · L3 act within guardrails
@@ -37,5 +38,5 @@ approvals:
   timeout_minutes: 10
   on_timeout: escalate      # never auto-approve
 
-# Sardar additions (SCHEMA.md section 5). reasoning.adapter stays "rules" until the Groq adapter exists (Prompt A0).
+# Sardar additions (SCHEMA.md section 5). reasoning.adapter is "llm" now that the Groq adapter exists (Prompt B2).
 max_retries: 1               # verification retries before ESCALATED (TECHSPEC section 9)
