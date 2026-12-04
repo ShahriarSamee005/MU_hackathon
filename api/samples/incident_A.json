@@ -2,9 +2,9 @@
   "id": "INC-0001",
   "scenario_id": "A",
   "reading": "corrected",
-  "status": "DETECTED",
-  "severity": null,
-  "severity_reason": null,
+  "status": "ATTRIBUTED",
+  "severity": "SEV-1",
+  "severity_reason": "User-visible burn 142.0x on 5m and 142.0x on 1h (sustained) >= tier-1 14.4x; user-visible 4,260/30,000 = 14.20%.",
   "autonomy_level": "L1",
   "manual_review": false,
   "decision_time": "2026-12-03T02:05:00+06:00",
@@ -66,21 +66,21 @@
           "factor": 6.0,
           "long": "6h",
           "short": "30m",
-          "fires": true
+          "fires": false
         },
         {
           "tier": 3,
           "factor": 3.0,
           "long": "1d",
           "short": "2h",
-          "fires": true
+          "fires": false
         },
         {
           "tier": 4,
           "factor": 1.0,
           "long": "3d",
           "short": "6h",
-          "fires": true
+          "fires": false
         }
       ]
     },
@@ -91,8 +91,152 @@
     "retry": null,
     "is_burning": true
   },
-  "attribution": null,
-  "impact": null,
+  "attribution": {
+    "outcome": "attributed",
+    "mechanism": "UO",
+    "failing_edge": "payments-api -> ledger-service",
+    "object_kind": "DestinationRule",
+    "object_name": "ledger-service",
+    "fields": [
+      {
+        "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+        "previous_value": "200",
+        "current_value": "20"
+      },
+      {
+        "field": "trafficPolicy.connectionPool.http.http1MaxPendingRequests",
+        "previous_value": "1024",
+        "current_value": "10"
+      }
+    ],
+    "change_event": "a41f9c2",
+    "author": "farhana.akter@kolapata.example",
+    "author_type": "human",
+    "change_age_minutes": 10.0,
+    "evidence": [
+      {
+        "kind": "metric",
+        "id": "MET-A4",
+        "note": "envoy_cluster_upstream_rq_pending_overflow = 4260: requests refused because the pending queue was full: counts the 503s (UO)"
+      },
+      {
+        "kind": "metric",
+        "id": "MET-A3",
+        "note": "envoy_cluster_upstream_cx_overflow = 4688: connection limit reached: the early signal, it queues before it fails"
+      },
+      {
+        "kind": "metric",
+        "id": "MET-A7",
+        "note": "istio_requests_total = 4260: mesh-reported requests with flag UO"
+      },
+      {
+        "kind": "metric",
+        "id": "MET-A8",
+        "note": "kube_deployment_status_replicas_ready = 8: replicas ready on the callee: tells 'overflowing' from 'down'"
+      },
+      {
+        "kind": "metric",
+        "id": "MET-A2",
+        "note": "http_requests_errors_total = 4260: edge errors, the user-facing symptom (not by itself evidence of the cause)"
+      },
+      {
+        "kind": "log",
+        "id": "LOG-A1",
+        "note": "payments-api log in failing trace tr-a01 (flag UO)"
+      },
+      {
+        "kind": "log",
+        "id": "LOG-A2",
+        "note": "payments-api log with flag UO"
+      },
+      {
+        "kind": "span",
+        "id": "SPN-A3",
+        "note": "payments-api CLIENT span failed with UO, status 503"
+      },
+      {
+        "kind": "span",
+        "id": "SPN-A3",
+        "note": "no ledger-service SERVER span in trace tr-a01: the request never reached the callee, the break is in the link"
+      },
+      {
+        "kind": "span",
+        "id": "SPN-A5",
+        "note": "ledger-service serves other requests OK: it is up, not down"
+      },
+      {
+        "kind": "revision",
+        "id": "CFG-014",
+        "note": "DestinationRule/ledger-service maxConnections 200->20 in a41f9c2 by farhana.akter@kolapata.example"
+      },
+      {
+        "kind": "revision",
+        "id": "CFG-014b",
+        "note": "DestinationRule/ledger-service http1MaxPendingRequests 1024->10 in a41f9c2 by farhana.akter@kolapata.example"
+      }
+    ],
+    "ruled_out": [
+      {
+        "commit_sha": "7c21e0b",
+        "object_kind": "DestinationRule",
+        "object_name": "ledger-service",
+        "fields": [
+          {
+            "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+            "previous_value": "100",
+            "current_value": "200"
+          }
+        ],
+        "mechanism_match": true,
+        "location_match": true,
+        "direction_match": false,
+        "minutes_before_decision": 7853.0,
+        "score_tuple": [
+          1,
+          1,
+          0,
+          -7853
+        ],
+        "ruled_out_reason": "DestinationRule/ledger-service maxConnections 100->200 is an increase; mechanism UO needs a decrease, so this change cannot cause it"
+      },
+      {
+        "commit_sha": null,
+        "object_kind": "Service",
+        "object_name": "payments-api",
+        "fields": [],
+        "mechanism_match": false,
+        "location_match": false,
+        "direction_match": false,
+        "minutes_before_decision": null,
+        "score_tuple": [
+          0,
+          0,
+          0,
+          -1000000
+        ],
+        "ruled_out_reason": "payments-api reports the failures but is not the broken thing: its CLIENT calls to ledger-service fail with UO; restarting or scaling it would not help"
+      }
+    ],
+    "ranked": [],
+    "missing_evidence": [],
+    "wording": "caused_by"
+  },
+  "impact": {
+    "severity": "SEV-1",
+    "severity_reason": "User-visible burn 142.0x on 5m and 142.0x on 1h (sustained) >= tier-1 14.4x; user-visible 4,260/30,000 = 14.20%.",
+    "blast_radius": [
+      "service gateway-edge",
+      "service payments-api",
+      "service ledger-service",
+      "route /v1/payments/charge: 2,993 failed user-visible requests",
+      "route /v1/payments/status: 862 failed user-visible requests",
+      "route /v1/payments/refund: 405 failed user-visible requests"
+    ],
+    "user_visible_requests": 30000,
+    "user_visible_error_rate": 0.142,
+    "internal_error_rate": 0.142,
+    "amplification": null
+  },
   "ai": null,
   "injections": [],
   "plan": null,
@@ -115,6 +259,18 @@
       "actor": "pipeline",
       "at": "2026-12-03T02:05:00+06:00",
       "note": "user-visible 4,260/30,000 = 14.20%, burn 142.0x (sustained)"
+    },
+    {
+      "event_type": "cause_attributed",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "UO: DestinationRule/ledger-service maxConnections 200->20, http1MaxPendingRequests 1024->10 (a41f9c2)"
+    },
+    {
+      "event_type": "severity_changed",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "SEV-1: User-visible burn 142.0x on 5m and 142.0x on 1h (sustained) >= tier-1 14.4x; user-visible 4,260/30,000 = 14.20%."
     }
   ]
 }

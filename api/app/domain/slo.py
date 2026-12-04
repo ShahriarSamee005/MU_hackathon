@@ -209,6 +209,12 @@ def _retry_stats(requests: list[RequestObservation], metrics: list[MetricSeries]
         load_amplification=rq_total / (rq_total - rq_retry) if rq_total > rq_retry else 0.0)
 
 
+def user_visible_requests(data: ScenarioData, settings: ObserveSettings) -> list[RequestObservation]:
+    """The requests that count toward the SLI after the enabled exclusions (for blast radius and drill-downs)."""
+    specs = [ExclusionSpec.from_config(e) for e in settings.exclusions if e.enabled]
+    return [r for r in data.requests if r.service == settings.service and not any(s.matches(r) for s in specs)]
+
+
 # ── entry point ───────────────────────────────────────────────
 def recompute(data: ScenarioData, settings: ObserveSettings) -> ObserveResult:
     """Observe one scenario for one service. Same data + new settings = new answer, no file re-read."""

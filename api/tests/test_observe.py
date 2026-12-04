@@ -228,3 +228,13 @@ def test_reseeded_fixtures_give_the_same_rates(reseeded, cfg, settings):
     for sid, expected in EXPECTED_ORIGINAL.items():
         check(recompute(original.load(sid), settings), expected)
     check(recompute(FixtureTelemetry(reseeded, "corrected").load("B"), settings), EXPECTED_CORRECTED_B)
+
+
+# ---------------------------------------------------------------- covered tiers only (team decision, P2)
+def test_only_tiers_the_data_covers_can_fire(original, settings):
+    a = recompute(original.load("A"), settings)
+    assert [t.fires for t in a.burn.tiers] == [True, False, False, False]    # 30m/2h/6h short windows: no data
+    for sid in ("B", "C"):                                                   # 7x and 5x: below tier 1, no page
+        r = recompute(original.load(sid), settings)
+        assert not r.is_burning and not any(t.fires for t in r.burn.tiers), sid
+    assert recompute(original.load("D"), settings).is_burning               # 40x >= 14.4x

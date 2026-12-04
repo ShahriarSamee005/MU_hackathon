@@ -3,8 +3,8 @@
   "scenario_id": "B",
   "reading": "corrected",
   "status": "NO_PAGE",
-  "severity": null,
-  "severity_reason": null,
+  "severity": "SEV-2",
+  "severity_reason": "Degradation confined to the canary subset: 4,242 canary requests, 100% failing; stable user-visible 18/25,758 = 0.07%, burn 0.7x below the tier-1 page threshold 14.4x.",
   "autonomy_level": "L1",
   "manual_review": false,
   "decision_time": "2026-12-03T02:05:00+06:00",
@@ -91,8 +91,99 @@
     "retry": null,
     "is_burning": false
   },
-  "attribution": null,
-  "impact": null,
+  "attribution": {
+    "outcome": "attributed",
+    "mechanism": "CANARY",
+    "failing_edge": "payments-api -> ledger-service",
+    "object_kind": "DestinationRule",
+    "object_name": "ledger-service-canary",
+    "fields": [
+      {
+        "field": "subsets[canary].labels.version",
+        "previous_value": "v41",
+        "current_value": "v42"
+      }
+    ],
+    "change_event": "c0ffe42",
+    "author": "ci-bot@kolapata.example",
+    "author_type": "bot",
+    "change_age_minutes": 7.0,
+    "evidence": [
+      {
+        "kind": "metric",
+        "id": "MET-B4",
+        "note": "http_requests_errors_total = 4242: edge errors on canary traffic"
+      },
+      {
+        "kind": "metric",
+        "id": "MET-B2",
+        "note": "http_requests_total = 4242: edge requests on canary traffic"
+      },
+      {
+        "kind": "metric",
+        "id": "MET-B7",
+        "note": "rollout_canary_weight_percent = 14.14: share of traffic sent to the canary"
+      },
+      {
+        "kind": "metric",
+        "id": "MET-B6",
+        "note": "http_requests_errors_total = 4260: edge errors, the user-facing symptom (not by itself evidence of the cause)"
+      },
+      {
+        "kind": "log",
+        "id": "LOG-B1",
+        "note": "payments-api log in failing trace tr-b01"
+      },
+      {
+        "kind": "span",
+        "id": "SPN-B1",
+        "note": "payments-api CLIENT span failed, status 503"
+      },
+      {
+        "kind": "span",
+        "id": "SPN-B2",
+        "note": "ledger-service SERVER span failed too: the callee itself returned the error"
+      },
+      {
+        "kind": "revision",
+        "id": "CFG-016",
+        "note": "DestinationRule/ledger-service-canary version v41->v42 in c0ffe42 by ci-bot@kolapata.example"
+      }
+    ],
+    "ruled_out": [
+      {
+        "commit_sha": null,
+        "object_kind": "Service",
+        "object_name": "payments-api",
+        "fields": [],
+        "mechanism_match": false,
+        "location_match": false,
+        "direction_match": false,
+        "minutes_before_decision": null,
+        "score_tuple": [
+          0,
+          0,
+          0,
+          -1000000
+        ],
+        "ruled_out_reason": "payments-api and the stable ledger-service are healthy: stable user-visible traffic fails 18/25,758 = 0.07%; only the canary subset fails"
+      }
+    ],
+    "ranked": [],
+    "missing_evidence": [],
+    "wording": "caused_by"
+  },
+  "impact": {
+    "severity": "SEV-2",
+    "severity_reason": "Degradation confined to the canary subset: 4,242 canary requests, 100% failing; stable user-visible 18/25,758 = 0.07%, burn 0.7x below the tier-1 page threshold 14.4x.",
+    "blast_radius": [
+      "ledger-service canary subset (14.14% of traffic): 4,242 canary requests failing (excluded from the user-visible SLI)"
+    ],
+    "user_visible_requests": 25758,
+    "user_visible_error_rate": 0.0006988120195667365,
+    "internal_error_rate": 0.142,
+    "amplification": null
+  },
   "ai": null,
   "injections": [],
   "plan": null,
@@ -117,10 +208,22 @@
       "note": "user-visible 18/25,758 = 0.07%, burn 0.7x (sustained)"
     },
     {
+      "event_type": "cause_attributed",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "CANARY: DestinationRule/ledger-service-canary version v41->v42 (c0ffe42)"
+    },
+    {
+      "event_type": "severity_changed",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "SEV-2: Degradation confined to the canary subset: 4,242 canary requests, 100% failing; stable user-visible 18/25,758 = 0.07%, burn 0.7x below the tier-1 page threshold 14.4x."
+    },
+    {
       "event_type": "no_page_recorded",
       "actor": "pipeline",
       "at": "2026-12-03T02:05:00+06:00",
-      "note": "user-visible SLO not burning on any tier"
+      "note": "user-visible SLO not burning on any tier the data covers"
     }
   ]
 }
