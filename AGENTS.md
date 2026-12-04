@@ -27,6 +27,9 @@
 | 5 | `docs/APPFLOW.md`, `docs/DESIGN.md` | Flow and UI (UI work) |
 | ref | `docs/PRD.md` §7 | Expected numbers per scenario |
 
+> **For now the docs live at the repo root, not in `docs/`.** Wherever this file, a plan or a prompt says
+> `docs/X.md`, read `X.md` at the repo root.
+
 ## 3. Repo map
 
 ```
@@ -65,6 +68,7 @@ python tools/make_fixtures.py --seed 999 --out /tmp/f999       # reseeded fixtur
 9. **Append-only history.** Never delete or update rows in `events`. Never re-timestamp observations.
 10. **Secrets.** Never write keys into code, tests, docs or commits. Use `.env` (gitignored) and `.env.example`.
 11. **No new dependencies** beyond those in TECHSPEC §18 and the Next.js app unless the task says so.
+12. **No AI authorship in git.** Never add yourself (or any AI tool) as an author or co-author of a commit or PR: no `Co-Authored-By:` trailer, no "Generated with" line, no changed `user.name` / `user.email`. Commits carry the team member's own identity only.
 
 ## 6. How to work
 
