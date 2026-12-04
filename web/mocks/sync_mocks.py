@@ -31,34 +31,38 @@ MOCKS = Path(__file__).resolve().parent
 
 
 GUARDS = ("human_recency", "emergency_pattern", "self_heal_owner", "target_value_sanity", "reversibility",
-          "blast_radius", "autonomy", "approval")                       # TECHSPEC §8.2 order
+          "blast_radius", "autonomy", "approval", "ai_intent_caution")   # TECHSPEC §8.2 order + AI caution (A's P3 API)
 PASS_REASON = {
     "human_recency": "no human change inside the 30 min hold", "emergency_pattern": "commit message does not match ^EMERGENCY-",
     "self_heal_owner": "no self-heal controller owns this path", "target_value_sanity": "value to restore is valid",
     "reversibility": "idempotent and reversible", "blast_radius": "1 object", "autonomy": "within the incident's level",
-    "approval": "approval recorded",
+    "approval": "approval recorded", "ai_intent_caution": "AI reading adds no caution",
 }
-ROLLBACK_L2 = {"autonomy": ("roll_back needs L2; incident is at L1", {"required": "L2", "current": "L1"}),
-               "approval": ("roll_back requires approval; none recorded", {"approver_role": "sre"})}
+# detail.kind (A's P3 API): hold = approval lifts it · block = escalates, approval can't lift it · stop = kill switch
+ROLLBACK_L2 = {"autonomy": ("roll_back needs L2; incident is at L1", {"kind": "hold", "required": "L2", "current": "L1"}),
+               "approval": ("roll_back requires approval; none recorded", {"kind": "hold", "approver_role": "sre"})}
+MAX_CONN, PENDING = "trafficPolicy.connectionPool.tcp.maxConnections", "trafficPolicy.connectionPool.http.http1MaxPendingRequests"
 
-# scenario -> (status, field, to_value, commit, refusals {guard: (reason, detail)})
+# scenario -> (status, [(field, to_value)], commit, refusals {guard: (reason, detail)})
 MOCK_DECIDE = {
-    "A": ("AWAITING_APPROVAL", "trafficPolicy.connectionPool.tcp.maxConnections", "200", "a41f9c2", {
+    "A": ("AWAITING_APPROVAL", [(MAX_CONN, "200"), (PENDING, "1024")], "a41f9c2", {
         "human_recency": ("farhana.akter changed this 10 min ago (hold 30 min)",
-                          {"author": "farhana.akter@kolapata.example", "age_minutes": 10.0, "hold_minutes": 30}),
+                          {"kind": "hold", "author": "farhana.akter@kolapata.example", "age_minutes": 10.0, "hold_minutes": 30}),
+        "ai_intent_caution": ("AI reading: intent deliberate_mitigation (hotfix, freeze); confirm with the author",
+                              {"kind": "hold", "reading": "deliberate_mitigation"}),
         **ROLLBACK_L2}),
-    "F": ("AWAITING_APPROVAL", "trafficPolicy.connectionPool.tcp.maxConnections", "200", "f3e8d21", {
+    "F": ("AWAITING_APPROVAL", [(MAX_CONN, "200"), (PENDING, "1024")], "f3e8d21", {
         "human_recency": ("tanvir.ahmed changed this 22 min ago (hold 30 min)",
-                          {"author": "tanvir.ahmed@kolapata.example", "age_minutes": 22.0, "hold_minutes": 30}),
-        "emergency_pattern": ("commit f3e8d21 message matches ^EMERGENCY-", {"commit": "f3e8d21"}),
+                          {"kind": "hold", "author": "tanvir.ahmed@kolapata.example", "age_minutes": 22.0, "hold_minutes": 30}),
+        "emergency_pattern": ("commit f3e8d21 message matches ^EMERGENCY-", {"kind": "hold", "commit": "f3e8d21"}),
         **ROLLBACK_L2}),
-    "G": ("ESCALATED", "trafficPolicy.connectionPool.tcp.maxConnections", "200", "a41f9c2", {
+    "G": ("ESCALATED", [(MAX_CONN, "200"), (PENDING, "1024")], "a41f9c2", {
         "self_heal_owner": ("argocd (self_heal: true) owns infra/mesh; it re-applied this path 6 times",
-                            {"controller": "argocd", "path": "infra/mesh", "self_heal_syncs": 6}),
+                            {"kind": "block", "controller": "argocd", "path": "infra/mesh", "self_heal_syncs": 6}),
         **ROLLBACK_L2}),
-    "H": ("ESCALATED", "trafficPolicy.connectionPool.tcp.maxConnections", "0", "b7a6c90", {
+    "H": ("ESCALATED", [(MAX_CONN, "0")], "b7a6c90", {
         "target_value_sanity": ("value to restore is 0: a connection limit must be > 0 (prior revision is also broken)",
-                                {"to_value": "0"}),
+                                {"kind": "block", "to_value": "0"}),
         **ROLLBACK_L2}),
 }
 
@@ -67,30 +71,30 @@ def mock_decide(inc: dict) -> None:
     spec = MOCK_DECIDE.get(inc["scenario_id"])
     if inc.get("plan") is not None or spec is None:
         return
-    status, field, to_value, commit, refusals = spec
+    status, changes, commit, refusals = spec
     n = inc["id"].split("-")[-1]
     target = "DestinationRule/ledger-service"
-    action_id = f"ACT-{n}-1"
     escalated = status == "ESCALATED"
+    actions = [{
+        "action_id": f"ACT-{n}-{i}", "ladder_level": "roll_back", "action": "roll_back", "target": target,
+        "field": field, "to_value": to_value, "idempotency_class": "idempotent", "reversible": True,
+        "reversibility_note": f"revert of {commit}; re-apply {commit} to undo", "blast_radius": "1 object",
+        "autonomy_required": "L2", "requires_approval": True,
+        "idempotency_key": f"{inc['id']}:roll_back:{target}:{field}:{to_value}",
+    } for i, (field, to_value) in enumerate(changes, 1)]
+    guards = [{"guard": g, "verdict": "refuse" if g in refusals else "pass",
+               "reason": refusals[g][0] if g in refusals else PASS_REASON[g],
+               "detail": refusals[g][1] if g in refusals else {}} for g in GUARDS]
     inc["status"] = status
     inc["plan"] = {
-        "plan_id": f"PLAN-{n}", "incident_id": inc["id"],
-        "actions": [{
-            "action_id": action_id, "ladder_level": "roll_back", "action": "roll_back", "target": target,
-            "field": field, "to_value": to_value, "idempotency_class": "idempotent", "reversible": True,
-            "reversibility_note": f"revert of {commit}; re-apply {commit} to undo", "blast_radius": "1 object",
-            "autonomy_required": "L2", "requires_approval": True,
-            "idempotency_key": f"{inc['id']}:roll_back:{target}:{field}:{to_value}",
-        }],
-        "guard_results": {action_id: [
-            {"guard": g, "verdict": "refuse" if g in refusals else "pass",
-             "reason": refusals[g][0] if g in refusals else PASS_REASON[g],
-             "detail": refusals[g][1] if g in refusals else {}} for g in GUARDS]},
+        "plan_id": f"PLAN-{n}", "incident_id": inc["id"], "actions": actions,
+        "guard_results": {a["action_id"]: json.loads(json.dumps(guards)) for a in actions},
         "status": "escalated" if escalated else "awaiting_approval", "edited_by": None, "edit_note": None,
     }
     at = inc["decision_time"]
     inc["history"] += [
-        {"event_type": "plan_proposed", "actor": "pipeline", "at": at, "note": f"roll_back {target} -> {to_value}"},
+        {"event_type": "plan_proposed", "actor": "pipeline", "at": at,
+         "note": "; ".join(f"roll_back {target} {f.split('.')[-1]} -> {v}" for f, v in changes)},
         {"event_type": "incident_escalated" if escalated else "approval_requested", "actor": "pipeline", "at": at,
          "note": "; ".join(f"{g}: {r[0]}" for g, r in refusals.items() if g not in ROLLBACK_L2)},
     ]

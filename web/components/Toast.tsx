@@ -40,18 +40,29 @@ export function errorDetail(code: string, d: Record<string, unknown>): string | 
         .filter(Boolean)
         .join(" · ");
     }
-    case "APPROVAL_MISSING":
-      return [str(d.approver_role) && `needs approval from: ${d.approver_role}`, str(d.current_status) && `status ${d.current_status}`]
+    case "APPROVAL_MISSING": {
+      const age = typeof d.age_minutes === "number" ? `${Math.round(d.age_minutes)} min ago` : undefined;
+      return [
+        str(d.approver_role) && `needs approval from: ${d.approver_role}`,
+        shortAuthor(d.author) && `changed by ${shortAuthor(d.author)}${age ? ` ${age}` : ""}`,
+        str(d.current_status) && `status ${d.current_status}`,
+      ]
         .filter(Boolean)
         .join(" · ");
+    }
+    case "GUARD_REFUSED":
+      return [str(d.guard), str(d.reason)].filter(Boolean).join(": ") || undefined;
     case "NO_VERIFICATION":
-      return "Verify first: closing needs a recovered verification.";
+      return `Verify first: closing needs a recovered verification${str(d.current_status) ? ` (status ${d.current_status})` : ""}.`;
     case "INVALID_TRANSITION":
       return str(d.current_status) ? `status ${d.current_status} → ${str(d.attempted) ?? "?"} is not allowed` : undefined;
     case "CONTROLLER_CONFLICT":
       return [str(d.controller) && `controller ${d.controller}`, str(d.path) && `owns ${d.path}`].filter(Boolean).join(" ");
     case "FORBIDDEN":
-      return str(d.required_role) ? `requires role: ${d.required_role}` : undefined;
+      if (d.guard === "autonomy") return "Kill switch is on: the agent is observe-only (L0).";
+      return [str(d.required_role) && `requires role: ${d.required_role}`, str(d.role) && `you are: ${d.role}`, str(d.guard) && `guard ${d.guard}`]
+        .filter(Boolean)
+        .join(" · ") || undefined;
     case "NOT_FOUND":
       return str(d.id) ? `unknown id ${d.id}` : undefined;
     case "VALIDATION_ERROR":

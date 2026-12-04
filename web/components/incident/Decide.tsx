@@ -8,57 +8,60 @@ import { ops } from "@/lib/data";
 import { actorString, useOperator } from "@/lib/role";
 import type { GuardResult, IncidentDetail, PlannedAction, RemediationPlan } from "@/lib/types";
 
-/** TECHSPEC §8.2 order; any extra guard (e.g. ai_intent_caution) follows in API order */
-export const GUARD_ORDER = [
-  "human_recency",
-  "emergency_pattern",
-  "self_heal_owner",
-  "target_value_sanity",
-  "reversibility",
-  "blast_radius",
-  "autonomy",
-  "approval",
-];
+/** A refusal's detail.kind (A's P3 API). hold: approval lifts it · block: escalates · stop: kill switch. */
+export type GuardKind = "hold" | "block" | "stop";
+export const guardKind = (g: GuardResult): GuardKind | undefined => {
+  const k = g.detail?.kind;
+  return k === "hold" || k === "block" || k === "stop" ? k : undefined;
+};
 
-export function orderedGuards(guards: GuardResult[]): GuardResult[] {
-  const rank = (g: GuardResult) => {
-    const i = GUARD_ORDER.indexOf(g.guard);
-    return i === -1 ? GUARD_ORDER.length : i;
-  };
-  return guards.map((g, i) => ({ g, i })).sort((a, b) => rank(a.g) - rank(b.g) || a.i - b.i).map((x) => x.g);
-}
+/** After approval, held guards still say "refuse"; the approval guard passing is what lifts them. */
+const approvalLifted = (guards: GuardResult[]) => guards.some((g) => g.guard === "approval" && g.verdict === "pass");
+
+const KIND_TEXT: Record<GuardKind, string> = { hold: "held", block: "blocked", stop: "stopped" };
 
 const short = (field: string | null) => (field ? field.split(".").at(-1) : "");
 
+/** Guards in the API's order (the 8 from TECHSPEC §8.2, then ai_intent_caution); refusals listed under the strip. */
 export function SafetyChainStrip({ guards }: { guards: GuardResult[] }) {
-  const list = orderedGuards(guards);
-  const refused = list.filter((g) => g.verdict === "refuse");
+  const lifted = approvalLifted(guards);
+  const refused = guards.filter((g) => g.verdict === "refuse");
+  const tone = (g: GuardResult) => {
+    if (g.verdict === "pass") return "border-ok/50 bg-ok/10 text-ok";
+    const kind = guardKind(g);
+    if (kind === "hold") return lifted ? "border-warn/50 text-warn line-through decoration-1" : "border-warn/70 bg-warn/15 font-semibold text-warn";
+    return "border-bad/70 bg-bad/15 font-semibold text-bad"; // block, stop, or no kind given
+  };
   return (
     <div className="space-y-2">
       <ol className="flex flex-wrap gap-1.5" aria-label="Safety chain">
-        {list.map((g, i) => {
-          const pass = g.verdict === "pass";
+        {guards.map((g, i) => {
+          const kind = guardKind(g);
+          const state = g.verdict === "pass" ? "pass" : kind === "hold" && lifted ? "held, lifted by approval" : kind ? KIND_TEXT[kind] : "refused";
           return (
-            <li
-              key={`${g.guard}-${i}`}
-              title={`${g.guard}: ${g.reason}`}
-              className={`rounded border px-1.5 py-0.5 font-mono text-xs ${
-                pass ? "border-ok/50 bg-ok/10 text-ok" : "border-bad/70 bg-bad/15 font-semibold text-bad"
-              }`}
-            >
-              <span className="text-muted">{i + 1}</span> {g.guard} {pass ? "✔" : "✖"}
+            <li key={`${g.guard}-${i}`} title={`${g.guard} (${state}): ${g.reason}`} className={`rounded border px-1.5 py-0.5 font-mono text-xs ${tone(g)}`}>
+              <span className="text-muted">{i + 1}</span> {g.guard} {g.verdict === "pass" ? "✔" : "✖"}
             </li>
           );
         })}
       </ol>
       {refused.length > 0 && (
         <ul className="space-y-0.5 text-sm">
-          {refused.map((g, i) => (
-            <li key={`${g.guard}-${i}`} className="text-bad">
-              ✖ <span className="font-mono">{g.guard}</span>: <span className="text-text">{g.reason}</span>
-            </li>
-          ))}
+          {refused.map((g, i) => {
+            const kind = guardKind(g);
+            const liftedHold = kind === "hold" && lifted;
+            return (
+              <li key={`${g.guard}-${i}`} className={kind === "hold" ? "text-warn" : "text-bad"}>
+                ✖ <span className="font-mono">{g.guard}</span>
+                {kind && <span className="ml-1 rounded border border-current px-1 text-[10px] uppercase">{liftedHold ? "lifted" : KIND_TEXT[kind]}</span>}
+                : <span className={liftedHold ? "text-muted" : "text-text"}>{g.reason}</span>
+              </li>
+            );
+          })}
         </ul>
+      )}
+      {lifted && refused.some((g) => guardKind(g) === "hold") && (
+        <p className="text-xs text-muted">{guards.find((g) => g.guard === "approval")?.reason}</p>
       )}
     </div>
   );
@@ -82,34 +85,36 @@ function ActionMeta({ a }: { a: PlannedAction }) {
 }
 
 export function LadderPlan({ plan }: { plan: RemediationPlan }) {
+  const strips = plan.actions.map((a) => plan.guard_results[a.action_id] ?? []);
+  const same = strips.length > 1 && strips.every((g) => JSON.stringify(g) === JSON.stringify(strips[0]));
   return (
-    <ol className="space-y-4">
-      {plan.actions.map((a, i) => (
-        <li key={a.action_id} className="space-y-2">
-          <div className="flex flex-wrap items-baseline gap-x-2">
-            <span className="font-mono text-muted">{i + 1}</span>
-            <span className="font-mono font-semibold text-accent">{a.ladder_level}</span>
-            <span className="font-mono">{a.target}</span>
-            {a.field && (
-              <span className="font-mono">
-                {short(a.field)} → <span className="font-semibold">{a.to_value ?? "—"}</span>
-              </span>
-            )}
-          </div>
-          <ActionMeta a={a} />
-          <p className="text-xs text-muted">{a.reversibility_note}</p>
-          <SafetyChainStrip guards={plan.guard_results[a.action_id] ?? []} />
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-/** The action a human is asked about: the first one whose approval guard refuses, else the first action. */
-export function pendingAction(plan: RemediationPlan): PlannedAction | undefined {
-  return (
-    plan.actions.find((a) => (plan.guard_results[a.action_id] ?? []).some((g) => g.guard === "approval" && g.verdict === "refuse")) ??
-    plan.actions[0]
+    <div className="space-y-4">
+      <ol className="space-y-4">
+        {plan.actions.map((a, i) => (
+          <li key={a.action_id} className="space-y-2">
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className="font-mono text-muted">{i + 1}</span>
+              <span className="font-mono font-semibold text-accent">{a.ladder_level}</span>
+              <span className="font-mono">{a.target}</span>
+              {a.field && (
+                <span className="font-mono">
+                  {short(a.field)} → <span className="font-semibold">{a.to_value ?? "—"}</span>
+                </span>
+              )}
+            </div>
+            <ActionMeta a={a} />
+            <p className="text-xs text-muted">{a.reversibility_note}</p>
+            {!same && <SafetyChainStrip guards={strips[i]} />}
+          </li>
+        ))}
+      </ol>
+      {same && (
+        <div className="space-y-1">
+          <p className="text-xs text-muted">Safety chain (same for all {plan.actions.length} actions)</p>
+          <SafetyChainStrip guards={strips[0]} />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -134,23 +139,21 @@ export default function Decide({ inc, onChanged }: { inc: IncidentDetail; onChan
   if (!plan) {
     return <p className="text-muted">No plan yet{inc.status === "NO_PAGE" ? ": no page, nothing to remediate." : "."}</p>;
   }
-  const action = pendingAction(plan);
   const awaiting = inc.status === "AWAITING_APPROVAL";
   const actor = actorString(op);
 
   async function decide(decision: "approve" | "reject") {
-    if (!action) return;
     setBusy(decision);
     try {
+      // no action_id: the decision covers the whole plan (A's P3 API)
       await ops.approval(inc.id, {
         plan_id: plan!.plan_id,
-        action_id: action.action_id,
         decision,
         actor,
         role: op.role,
         rationale: rationale.trim(),
       });
-      toast.ok(decision === "approve" ? "Approved" : "Rejected", `${action.action} ${action.target} · by ${actor}`);
+      toast.ok(decision === "approve" ? "Approved" : "Rejected", `${plan!.plan_id} (${plan!.actions.length} action${plan!.actions.length > 1 ? "s" : ""}) · by ${actor}`);
       setRationale("");
       onChanged();
     } catch (e) {
@@ -249,7 +252,7 @@ export default function Decide({ inc, onChanged }: { inc: IncidentDetail; onChan
                 type="button"
                 disabled={!awaiting || noRationale || busy !== null}
                 onClick={() => decide("approve")}
-                title={!awaiting ? `nothing to approve in ${inc.status}` : noRationale ? "write a rationale first" : `POST /approvals for ${action?.action_id}`}
+                title={!awaiting ? `nothing to approve in ${inc.status}` : noRationale ? "write a rationale first" : `POST /approvals for ${plan.plan_id}`}
                 className={`${btn} border-ok text-ok hover:bg-ok/10`}
               >
                 {busy === "approve" ? "Approving…" : "Approve"}

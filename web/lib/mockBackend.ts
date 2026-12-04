@@ -42,6 +42,13 @@ function need(body: Record<string, unknown>, ...fields: string[]): void {
   if (missing.length) throw new ApiError(422, "VALIDATION_ERROR", `Missing ${missing.join(", ")}`, { fields: missing });
 }
 
+/** only sre or platform may approve or close (A's P3 API) */
+function approver(role: unknown): void {
+  if (role !== "sre" && role !== "platform") {
+    throw new ApiError(403, "FORBIDDEN", `Role ${String(role)} may not do this`, { required_role: "sre or platform", role });
+  }
+}
+
 function get(id: string): IncidentDetail {
   return store.get(id) ?? notFound("incident", id);
 }
@@ -80,25 +87,33 @@ export const mockBackend = {
   },
 
   approval: async (id: string, body: Record<string, unknown>): Promise<IncidentDetail> => {
-    need(body, "plan_id", "action_id", "decision", "actor", "role", "rationale");
+    need(body, "plan_id", "decision", "actor", "role", "rationale");
     const inc = get(id);
     const p = plan(inc, String(body.plan_id));
-    const guards = p.guard_results[String(body.action_id)] ?? notFound("action", String(body.action_id));
+    // no action_id = the whole plan (A's P3 API)
+    const ids = body.action_id ? [String(body.action_id)] : p.actions.map((a) => a.action_id);
+    for (const a of ids) if (!p.guard_results[a]) notFound("action", a);
+    approver(body.role);
     if (inc.status !== "AWAITING_APPROVAL") invalid(inc, `${body.decision}`);
     if (body.decision === "approve") {
-      const g = guards.find((x) => x.guard === "approval");
-      if (g) Object.assign(g, { verdict: "pass", reason: `approved by ${body.actor}`, detail: { rationale: body.rationale } });
+      for (const a of ids) {
+        const g = p.guard_results[a].find((x) => x.guard === "approval");
+        if (g) Object.assign(g, { verdict: "pass", reason: `approved by ${body.actor}; lifts the hold(s)`, detail: { kind: "hold" } });
+      }
       p.status = "approved";
       setStatus(inc, "EXECUTING");
-      // SCHEMA §2a has no event type for an approval decision (asked A); the mock writes none rather than invent one
     } else if (body.decision === "reject") {
       p.status = "rejected";
       setStatus(inc, "NEEDS_REVIEW");
     } else {
       p.status = "escalated";
       setStatus(inc, "ESCALATED");
-      event(inc, { event_type: "incident_escalated", actor: String(body.actor), note: String(body.rationale) });
     }
+    event(inc, {
+      event_type: "approval_recorded",
+      actor: String(body.actor),
+      note: `${body.decision} ${body.action_id ? `action ${body.action_id}` : `plan ${p.plan_id}`}: ${body.rationale}`,
+    });
     return clone(inc);
   },
 
@@ -131,6 +146,12 @@ export const mockBackend = {
     const inc = get(id);
     const p = plan(inc, String(body.plan_id));
     const a = p.actions.find((x) => x.action_id === body.action_id) ?? notFound("action", String(body.action_id));
+    if (a.idempotency_key !== body.idempotency_key) {
+      throw new ApiError(422, "VALIDATION_ERROR", "idempotency_key does not match the plan's key for this action", {
+        fields: ["idempotency_key"],
+        expected: a.idempotency_key,
+      });
+    }
     // idempotency before state: a replay is a 200 with the stored record, whatever the status now
     const done = inc.actions.find((r) => r.idempotency_key === body.idempotency_key);
     if (done) {
@@ -157,7 +178,6 @@ export const mockBackend = {
       simulated: true,
     };
     inc.actions.push(rec);
-    p.status = "executed";
     event(inc, {
       event_type: "action_executed",
       actor: rec.actor,
@@ -165,7 +185,11 @@ export const mockBackend = {
       before_json: JSON.stringify(rec.before),
       after_json: JSON.stringify(rec.after),
     });
-    setStatus(inc, "VERIFYING");
+    const keys = new Set(inc.actions.map((r) => r.idempotency_key));
+    if (p.actions.every((x) => keys.has(x.idempotency_key))) {
+      p.status = "executed";
+      setStatus(inc, "VERIFYING");
+    }
     return clone(rec);
   },
 
@@ -186,10 +210,13 @@ export const mockBackend = {
 
   close: async (id: string, body: { actor: string; role: string; note: string }): Promise<IncidentDetail> => {
     const inc = get(id);
+    approver(body.role);
     const v = inc.verification;
     if (!v || !v.cause_removed || !v.symptom_resolved) {
       event(inc, { event_type: "closure_refused", actor: body.actor, note: "no recovered verification" });
-      throw new ApiError(409, "NO_VERIFICATION", "Cannot close: no recovered verification yet", {});
+      throw new ApiError(409, "NO_VERIFICATION", "Cannot close: no recovered verification yet", {
+        current_status: inc.status,
+      });
     }
     if (inc.status !== "VERIFYING") invalid(inc, "close");
     setStatus(inc, "RESOLVED");

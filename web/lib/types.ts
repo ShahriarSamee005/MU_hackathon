@@ -378,7 +378,9 @@ export type EventType =
   | "kill_switch_changed"
   | "closure_refused"
   | "verification_failed"
-  | "incident_reopened";
+  | "incident_reopened"
+  /** [CONTRACT] P3: a human approved, rejected or escalated a plan or action */
+  | "approval_recorded";
 
 export interface HistoryEvent {
   id?: number;
@@ -391,6 +393,9 @@ export interface HistoryEvent {
   note: string | null;
   before_json?: string | null;
   after_json?: string | null;
+  /** P3 API also sends the parsed objects */
+  before?: Record<string, unknown> | null;
+  after?: Record<string, unknown> | null;
 }
 
 // ── API shapes (SCHEMA.md §4) ─────────────────────────────────
@@ -479,7 +484,9 @@ export type ApiErrorCode =
   | "RECENT_HUMAN_CHANGE"
   | "CONTROLLER_CONFLICT"
   | "NO_VERIFICATION"
-  | "SOURCE_UNAVAILABLE";
+  | "SOURCE_UNAVAILABLE"
+  /** [CONTRACT] P3, 409: a blocking guard other than self-heal refused (e.g. target_value_sanity) */
+  | "GUARD_REFUSED";
 
 export interface ApiErrorBody {
   error: ApiErrorCode | string;

@@ -5,13 +5,12 @@
 // API: the API's refusal (APPROVAL_MISSING, NO_VERIFICATION, INVALID_TRANSITION) is shown, never pre-empted.
 // Only degraded mode hard-disables execution (DESIGN.md §5).
 import { useState } from "react";
-import { pendingAction } from "./Decide";
 import { useHealth } from "../HealthProvider";
 import { useToast } from "../Toast";
 import { ops } from "@/lib/data";
 import { burn, dateTimeBst } from "@/lib/format";
 import { actorString, useOperator } from "@/lib/role";
-import type { ActionRecord, IncidentDetail, Verification } from "@/lib/types";
+import type { ActionRecord, IncidentDetail, PlannedAction, Verification } from "@/lib/types";
 
 function Check({ label, ok }: { label: string; ok: boolean | undefined }) {
   const mark = ok === undefined ? "○" : ok ? "✔" : "✖";
@@ -82,46 +81,61 @@ export default function Act({ inc, onChanged }: { inc: IncidentDetail; onChanged
   const [note, setNote] = useState("");
 
   const plan = inc.plan;
-  const action = plan ? pendingAction(plan) : undefined;
-  if (!plan || !action) return <p className="text-muted">Nothing to execute: no plan.</p>;
+  if (!plan || plan.actions.length === 0) return <p className="text-muted">Nothing to execute: no plan.</p>;
 
   const actor = actorString(op);
-  const record = inc.actions.find((r) => r.idempotency_key === action.idempotency_key);
+  const done = new Set(inc.actions.map((r) => r.idempotency_key));
+  const remaining = plan.actions.filter((a) => !done.has(a.idempotency_key));
+  const executed = plan.actions.filter((a) => done.has(a.idempotency_key));
   const v = inc.verification;
   const recovered = !!v && v.cause_removed && v.symptom_resolved;
   const degraded = health?.mode === "degraded";
-  // same body every time: the plan's deterministic idempotency key makes a resubmit a replay
-  const body = {
+  // one POST per action, each with that action's own key from the plan: a resubmit of the same body is a replay
+  const bodyFor = (a: PlannedAction) => ({
     plan_id: plan.plan_id,
-    action_id: action.action_id,
-    action: action.action,
-    target: action.target,
+    action_id: a.action_id,
+    action: a.action,
+    target: a.target,
     actor,
-    idempotency_key: action.idempotency_key,
-  };
+    idempotency_key: a.idempotency_key,
+  });
 
   async function run(name: string, fn: () => Promise<unknown>) {
     setBusy(name);
     try {
       await fn();
-      onChanged();
     } catch (e) {
       toast.error(e, name);
-      onChanged(); // a refusal can still write history (e.g. closure_refused)
     } finally {
+      onChanged(); // a refusal can still write history (e.g. closure_refused)
       setBusy(null);
     }
   }
 
-  const execute = (again: boolean) =>
-    run(again ? "submit again" : "execute", async () => {
-      const rec = await ops.action(inc.id, body);
-      if (rec.replayed) {
-        setReplay(`Replay recorded, no second effect (key ${rec.idempotency_key}).`);
+  /** Execute: every action not yet run, in plan order; stops at the first refusal. */
+  const execute = () =>
+    run("execute", async () => {
+      const todo = remaining.length ? remaining : plan.actions; // nothing left: ask anyway, the API answers
+      for (const a of todo) {
+        const rec = await ops.action(inc.id, bodyFor(a));
+        if (rec.replayed) toast.info("Replay", `${a.action_id} was already applied: no second effect`);
+        else toast.ok("Executed", `${a.action} ${a.target} ${a.field?.split(".").at(-1) ?? ""} → ${a.to_value ?? ""} (simulated)`);
+      }
+      setReplay(null);
+    });
+
+  /** Submit again: the exact same bodies for the actions already run. Expect 200 + replayed: true each. */
+  const submitAgain = () =>
+    run("submit again", async () => {
+      const recs = [];
+      for (const a of executed) recs.push(await ops.action(inc.id, bodyFor(a)));
+      const replayed = recs.filter((r) => r.replayed).length;
+      if (replayed === recs.length) {
+        setReplay(`Replay recorded, no second effect (${replayed} action${replayed > 1 ? "s" : ""}, same idempotency key${replayed > 1 ? "s" : ""}).`);
         toast.info("Replay", "Same idempotency key: the stored result was returned, nothing ran twice.");
       } else {
         setReplay(null);
-        toast.ok("Executed", `${action.action} ${action.target} (simulated)`);
+        toast.error(new Error(`${recs.length - replayed} of ${recs.length} resubmits were not marked replayed`), "submit again");
       }
     });
 
@@ -141,13 +155,13 @@ export default function Act({ inc, onChanged }: { inc: IncidentDetail; onChanged
 
   const btn = "h-8 rounded-[8px] border px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40";
   const notReady = "border-dashed border-border text-muted";
-  const canExecute = inc.status === "EXECUTING" && !record;
+  const canExecute = inc.status === "EXECUTING" && remaining.length > 0;
   const executeTitle = degraded
     ? "degraded: read-only, execution disabled"
-    : record
-      ? "already executed: use Submit again to replay the same key"
+    : remaining.length === 0
+      ? "all actions executed: use Submit again to replay the same keys"
       : canExecute
-        ? `POST /actions · key ${action.idempotency_key}`
+        ? `POST /actions × ${remaining.length} (one per action, each with its own key)`
         : `not ready (${inc.status}): needs an approved plan; the API will refuse`;
   const closeTitle = recovered ? "close: human sign-off (POST /closure)" : "Verify first: Close needs a recovered verification; the API will refuse";
 
@@ -157,17 +171,17 @@ export default function Act({ inc, onChanged }: { inc: IncidentDetail; onChanged
         <button
           type="button"
           disabled={degraded || busy !== null}
-          onClick={() => execute(false)}
+          onClick={execute}
           title={executeTitle}
           className={`${btn} ${canExecute ? "border-accent text-accent hover:bg-accent/10" : notReady}`}
         >
-          {busy === "execute" ? "Executing…" : "Execute"}
+          {busy === "execute" ? "Executing…" : `Execute${plan.actions.length > 1 ? ` (${executed.length}/${plan.actions.length} done)` : ""}`}
         </button>
         <button
           type="button"
-          disabled={degraded || !record || busy !== null}
-          onClick={() => execute(true)}
-          title={record ? "send the same request again (same idempotency key)" : "nothing executed yet"}
+          disabled={degraded || executed.length === 0 || busy !== null}
+          onClick={submitAgain}
+          title={executed.length ? "send the same request(s) again (same idempotency keys)" : "nothing executed yet"}
           className={`${btn} border-border text-text hover:border-accent`}
         >
           {busy === "submit again" ? "Submitting…" : "Submit again"}

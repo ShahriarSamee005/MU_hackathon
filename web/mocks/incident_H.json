@@ -253,6 +253,7 @@
           "verdict": "refuse",
           "reason": "value to restore is 0: a connection limit must be > 0 (prior revision is also broken)",
           "detail": {
+            "kind": "block",
             "to_value": "0"
           }
         },
@@ -273,6 +274,7 @@
           "verdict": "refuse",
           "reason": "roll_back needs L2; incident is at L1",
           "detail": {
+            "kind": "hold",
             "required": "L2",
             "current": "L1"
           }
@@ -282,8 +284,15 @@
           "verdict": "refuse",
           "reason": "roll_back requires approval; none recorded",
           "detail": {
+            "kind": "hold",
             "approver_role": "sre"
           }
+        },
+        {
+          "guard": "ai_intent_caution",
+          "verdict": "pass",
+          "reason": "AI reading adds no caution",
+          "detail": {}
         }
       ]
     },
@@ -327,7 +336,7 @@
       "event_type": "plan_proposed",
       "actor": "pipeline",
       "at": "2026-12-03T02:05:00+06:00",
-      "note": "roll_back DestinationRule/ledger-service -> 0"
+      "note": "roll_back DestinationRule/ledger-service maxConnections -> 0"
     },
     {
       "event_type": "incident_escalated",

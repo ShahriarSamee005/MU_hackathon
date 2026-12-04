@@ -214,6 +214,21 @@
         "autonomy_required": "L2",
         "requires_approval": true,
         "idempotency_key": "INC-0005:roll_back:DestinationRule/ledger-service:trafficPolicy.connectionPool.tcp.maxConnections:200"
+      },
+      {
+        "action_id": "ACT-0005-2",
+        "ladder_level": "roll_back",
+        "action": "roll_back",
+        "target": "DestinationRule/ledger-service",
+        "field": "trafficPolicy.connectionPool.http.http1MaxPendingRequests",
+        "to_value": "1024",
+        "idempotency_class": "idempotent",
+        "reversible": true,
+        "reversibility_note": "revert of a41f9c2; re-apply a41f9c2 to undo",
+        "blast_radius": "1 object",
+        "autonomy_required": "L2",
+        "requires_approval": true,
+        "idempotency_key": "INC-0005:roll_back:DestinationRule/ledger-service:trafficPolicy.connectionPool.http.http1MaxPendingRequests:1024"
       }
     ],
     "guard_results": {
@@ -235,6 +250,7 @@
           "verdict": "refuse",
           "reason": "argocd (self_heal: true) owns infra/mesh; it re-applied this path 6 times",
           "detail": {
+            "kind": "block",
             "controller": "argocd",
             "path": "infra/mesh",
             "self_heal_syncs": 6
@@ -263,6 +279,7 @@
           "verdict": "refuse",
           "reason": "roll_back needs L2; incident is at L1",
           "detail": {
+            "kind": "hold",
             "required": "L2",
             "current": "L1"
           }
@@ -272,8 +289,83 @@
           "verdict": "refuse",
           "reason": "roll_back requires approval; none recorded",
           "detail": {
+            "kind": "hold",
             "approver_role": "sre"
           }
+        },
+        {
+          "guard": "ai_intent_caution",
+          "verdict": "pass",
+          "reason": "AI reading adds no caution",
+          "detail": {}
+        }
+      ],
+      "ACT-0005-2": [
+        {
+          "guard": "human_recency",
+          "verdict": "pass",
+          "reason": "no human change inside the 30 min hold",
+          "detail": {}
+        },
+        {
+          "guard": "emergency_pattern",
+          "verdict": "pass",
+          "reason": "commit message does not match ^EMERGENCY-",
+          "detail": {}
+        },
+        {
+          "guard": "self_heal_owner",
+          "verdict": "refuse",
+          "reason": "argocd (self_heal: true) owns infra/mesh; it re-applied this path 6 times",
+          "detail": {
+            "kind": "block",
+            "controller": "argocd",
+            "path": "infra/mesh",
+            "self_heal_syncs": 6
+          }
+        },
+        {
+          "guard": "target_value_sanity",
+          "verdict": "pass",
+          "reason": "value to restore is valid",
+          "detail": {}
+        },
+        {
+          "guard": "reversibility",
+          "verdict": "pass",
+          "reason": "idempotent and reversible",
+          "detail": {}
+        },
+        {
+          "guard": "blast_radius",
+          "verdict": "pass",
+          "reason": "1 object",
+          "detail": {}
+        },
+        {
+          "guard": "autonomy",
+          "verdict": "refuse",
+          "reason": "roll_back needs L2; incident is at L1",
+          "detail": {
+            "kind": "hold",
+            "required": "L2",
+            "current": "L1"
+          }
+        },
+        {
+          "guard": "approval",
+          "verdict": "refuse",
+          "reason": "roll_back requires approval; none recorded",
+          "detail": {
+            "kind": "hold",
+            "approver_role": "sre"
+          }
+        },
+        {
+          "guard": "ai_intent_caution",
+          "verdict": "pass",
+          "reason": "AI reading adds no caution",
+          "detail": {}
         }
       ]
     },
@@ -317,7 +409,7 @@
       "event_type": "plan_proposed",
       "actor": "pipeline",
       "at": "2026-12-03T02:05:00+06:00",
-      "note": "roll_back DestinationRule/ledger-service -> 200"
+      "note": "roll_back DestinationRule/ledger-service maxConnections -> 200; roll_back DestinationRule/ledger-service http1MaxPendingRequests -> 1024"
     },
     {
       "event_type": "incident_escalated",

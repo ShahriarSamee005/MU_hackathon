@@ -30,7 +30,7 @@ function actorLabel(actor: string): string {
 
 const REFUSED = new Set(["action_refused", "closure_refused", "guardrail_rejected", "incident_escalated", "verification_failed", "cause_declined", "ai_unavailable"]);
 const GOOD = new Set(["incident_resolved", "recovery_verified", "action_executed"]);
-const FLAG = new Set(["injection_flagged", "approval_requested", "action_replayed", "kill_switch_changed", "correction_recorded"]);
+const FLAG = new Set(["injection_flagged", "approval_requested", "approval_recorded", "action_replayed", "kill_switch_changed", "correction_recorded"]);
 
 function eventTone(t: string): string {
   if (REFUSED.has(t)) return "text-bad";
@@ -85,7 +85,7 @@ export default function Timeline({ history }: { history: HistoryEvent[] }) {
               <span className={`font-mono ${eventTone(h.event_type)}`}>{h.event_type}</span>
             </div>
             {h.note && <p className="text-sm">{h.note}</p>}
-            <Diff before={parse(h.before_json)} after={parse(h.after_json)} />
+            <Diff before={h.before ?? parse(h.before_json)} after={h.after ?? parse(h.after_json)} />
           </li>
         );
       })}

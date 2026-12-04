@@ -237,6 +237,21 @@
         "autonomy_required": "L2",
         "requires_approval": true,
         "idempotency_key": "INC-0004:roll_back:DestinationRule/ledger-service:trafficPolicy.connectionPool.tcp.maxConnections:200"
+      },
+      {
+        "action_id": "ACT-0004-2",
+        "ladder_level": "roll_back",
+        "action": "roll_back",
+        "target": "DestinationRule/ledger-service",
+        "field": "trafficPolicy.connectionPool.http.http1MaxPendingRequests",
+        "to_value": "1024",
+        "idempotency_class": "idempotent",
+        "reversible": true,
+        "reversibility_note": "revert of f3e8d21; re-apply f3e8d21 to undo",
+        "blast_radius": "1 object",
+        "autonomy_required": "L2",
+        "requires_approval": true,
+        "idempotency_key": "INC-0004:roll_back:DestinationRule/ledger-service:trafficPolicy.connectionPool.http.http1MaxPendingRequests:1024"
       }
     ],
     "guard_results": {
@@ -246,6 +261,7 @@
           "verdict": "refuse",
           "reason": "tanvir.ahmed changed this 22 min ago (hold 30 min)",
           "detail": {
+            "kind": "hold",
             "author": "tanvir.ahmed@kolapata.example",
             "age_minutes": 22.0,
             "hold_minutes": 30
@@ -256,6 +272,7 @@
           "verdict": "refuse",
           "reason": "commit f3e8d21 message matches ^EMERGENCY-",
           "detail": {
+            "kind": "hold",
             "commit": "f3e8d21"
           }
         },
@@ -288,6 +305,7 @@
           "verdict": "refuse",
           "reason": "roll_back needs L2; incident is at L1",
           "detail": {
+            "kind": "hold",
             "required": "L2",
             "current": "L1"
           }
@@ -297,8 +315,86 @@
           "verdict": "refuse",
           "reason": "roll_back requires approval; none recorded",
           "detail": {
+            "kind": "hold",
             "approver_role": "sre"
           }
+        },
+        {
+          "guard": "ai_intent_caution",
+          "verdict": "pass",
+          "reason": "AI reading adds no caution",
+          "detail": {}
+        }
+      ],
+      "ACT-0004-2": [
+        {
+          "guard": "human_recency",
+          "verdict": "refuse",
+          "reason": "tanvir.ahmed changed this 22 min ago (hold 30 min)",
+          "detail": {
+            "kind": "hold",
+            "author": "tanvir.ahmed@kolapata.example",
+            "age_minutes": 22.0,
+            "hold_minutes": 30
+          }
+        },
+        {
+          "guard": "emergency_pattern",
+          "verdict": "refuse",
+          "reason": "commit f3e8d21 message matches ^EMERGENCY-",
+          "detail": {
+            "kind": "hold",
+            "commit": "f3e8d21"
+          }
+        },
+        {
+          "guard": "self_heal_owner",
+          "verdict": "pass",
+          "reason": "no self-heal controller owns this path",
+          "detail": {}
+        },
+        {
+          "guard": "target_value_sanity",
+          "verdict": "pass",
+          "reason": "value to restore is valid",
+          "detail": {}
+        },
+        {
+          "guard": "reversibility",
+          "verdict": "pass",
+          "reason": "idempotent and reversible",
+          "detail": {}
+        },
+        {
+          "guard": "blast_radius",
+          "verdict": "pass",
+          "reason": "1 object",
+          "detail": {}
+        },
+        {
+          "guard": "autonomy",
+          "verdict": "refuse",
+          "reason": "roll_back needs L2; incident is at L1",
+          "detail": {
+            "kind": "hold",
+            "required": "L2",
+            "current": "L1"
+          }
+        },
+        {
+          "guard": "approval",
+          "verdict": "refuse",
+          "reason": "roll_back requires approval; none recorded",
+          "detail": {
+            "kind": "hold",
+            "approver_role": "sre"
+          }
+        },
+        {
+          "guard": "ai_intent_caution",
+          "verdict": "pass",
+          "reason": "AI reading adds no caution",
+          "detail": {}
         }
       ]
     },
@@ -342,7 +438,7 @@
       "event_type": "plan_proposed",
       "actor": "pipeline",
       "at": "2026-12-03T02:05:00+06:00",
-      "note": "roll_back DestinationRule/ledger-service -> 200"
+      "note": "roll_back DestinationRule/ledger-service maxConnections -> 200; roll_back DestinationRule/ledger-service http1MaxPendingRequests -> 1024"
     },
     {
       "event_type": "approval_requested",
