@@ -12,7 +12,7 @@ import TierTable from "./TierTable";
 import { Section, SeverityBadge, SkeletonRows, Stat, StatusPill } from "../ui";
 import { ApiError } from "@/lib/api";
 import { getIncident } from "@/lib/data";
-import { burn, dateTimeBst, hhmm, int, pct, pctNum } from "@/lib/format";
+import { budgetPct, burn, dateTimeBst, hhmm, int, pct } from "@/lib/format";
 import { oneLineSummary } from "@/lib/summary";
 import type { IncidentDetail, ObserveResult } from "@/lib/types";
 import { usePoll } from "@/lib/usePoll";
@@ -107,8 +107,8 @@ export default function IncidentView({ id }: { id: string }) {
           right={
             inc.budget && (
               <span className="text-xs text-muted">
-                Budget used <span className="font-mono text-text">{pctNum(inc.budget.consumed_pct, inc.budget.consumed_pct < 0.1 ? 4 : 2)}</span>
-                {" · "}remaining <span className="font-mono text-text">{pctNum(inc.budget.remaining_pct, inc.budget.remaining_pct > 99.9 ? 4 : 2)}</span>
+                Budget used <span className="font-mono text-text">{budgetPct(inc.budget.consumed_pct, { used: inc.budget.consumed })}</span>
+                {" · "}remaining <span className="font-mono text-text">{budgetPct(inc.budget.remaining_pct, { used: inc.budget.consumed, remaining: true })}</span>
                 {" · "}
                 <span className="font-mono">{int(inc.budget.consumed)}</span> bad requests
               </span>
@@ -128,7 +128,7 @@ export default function IncidentView({ id }: { id: string }) {
                   {" "}· {burn(o.burn.long_burn_used)}
                 </h3>
                 <BurnGauge burn={o.burn} />
-                <TierTable tiers={o.burn.tiers} />
+                <TierTable tiers={o.burn.tiers} dataWindow={o.burn.short_window} />
               </div>
             </div>
           ) : (

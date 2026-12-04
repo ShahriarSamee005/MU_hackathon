@@ -1,0 +1,218 @@
+{
+  "id": "INC-0003",
+  "scenario_id": "E",
+  "reading": "corrected",
+  "status": "NO_PAGE",
+  "severity": "SEV-2",
+  "severity_reason": "Degradation confined to one pod (payments-api-7d9f8c6b5-x4k2p); user-visible 12/30,000 = 0.04%, burn 0.4x below the tier-1 page threshold 14.4x.",
+  "autonomy_level": "L1",
+  "manual_review": false,
+  "decision_time": "2026-12-03T02:05:00+06:00",
+  "observe": {
+    "raw_total": 30000,
+    "raw_errors": 12,
+    "raw_error_rate": 0.0004,
+    "exclusions": [
+      {
+        "rule_id": "canary-route",
+        "enabled": true,
+        "removed": 0,
+        "sli_without_rule": 0.9996,
+        "explain": "removed 0 requests: canary-route (is_canary = true)"
+      },
+      {
+        "rule_id": "mesh-local-rate-limit",
+        "enabled": true,
+        "removed": 0,
+        "sli_without_rule": 0.9996,
+        "explain": "removed 0 requests: mesh-local-rate-limit (mesh_rejected = true)"
+      },
+      {
+        "rule_id": "retried-attempt",
+        "enabled": true,
+        "removed": 0,
+        "sli_without_rule": 0.9996,
+        "explain": "removed 0 requests: retried-attempt (attempt_number > 1)"
+      }
+    ],
+    "user_visible_total": 30000,
+    "user_visible_errors": 12,
+    "user_visible_error_rate": 0.0004,
+    "sli": 0.9996,
+    "objective": 0.999,
+    "budget_total": 259200.00000000023,
+    "budget_consumed": 12,
+    "budget_consumed_pct": 0.004629629629629625,
+    "budget_remaining_pct": 99.99537037037037,
+    "burn": {
+      "short_window": "5m",
+      "long_window": "1h",
+      "short_burn": 0.3999999999999997,
+      "long_burn_sustained": 0.3999999999999997,
+      "long_burn_clean_prior": 0.033333333333333305,
+      "long_burn_used": 0.3999999999999997,
+      "assumption": "sustained",
+      "single_window_burn": 0.3999999999999997,
+      "tiers": [
+        {
+          "tier": 1,
+          "factor": 14.4,
+          "long": "1h",
+          "short": "5m",
+          "fires": false
+        },
+        {
+          "tier": 2,
+          "factor": 6.0,
+          "long": "6h",
+          "short": "30m",
+          "fires": false
+        },
+        {
+          "tier": 3,
+          "factor": 3.0,
+          "long": "1d",
+          "short": "2h",
+          "fires": false
+        },
+        {
+          "tier": 4,
+          "factor": 1.0,
+          "long": "3d",
+          "short": "6h",
+          "fires": false
+        }
+      ]
+    },
+    "metric_path_error_rate": 0.0004,
+    "path_mismatch_warning": null,
+    "canary_health": null,
+    "shed_rate": null,
+    "retry": null,
+    "is_burning": false
+  },
+  "attribution": {
+    "outcome": "attributed",
+    "mechanism": "UC",
+    "failing_edge": "payments-api",
+    "object_kind": "Pod",
+    "object_name": "payments-api-7d9f8c6b5-x4k2p",
+    "fields": [],
+    "change_event": null,
+    "author": null,
+    "author_type": null,
+    "change_age_minutes": null,
+    "evidence": [
+      {
+        "kind": "metric",
+        "id": "MET-E6",
+        "note": "kube_pod_status_ready = 0: the crashing pod is not ready"
+      },
+      {
+        "kind": "metric",
+        "id": "MET-E5",
+        "note": "kube_pod_container_status_restarts_total = 7: container restarts"
+      },
+      {
+        "kind": "metric",
+        "id": "MET-E3",
+        "note": "kube_deployment_status_replicas_ready = 5: replicas ready"
+      },
+      {
+        "kind": "metric",
+        "id": "MET-E4",
+        "note": "kube_deployment_spec_replicas = 6: replicas wanted"
+      },
+      {
+        "kind": "metric",
+        "id": "MET-E2",
+        "note": "http_requests_errors_total = 12: edge errors, the user-facing symptom (not by itself evidence of the cause)"
+      },
+      {
+        "kind": "log",
+        "id": "LOG-E1",
+        "note": "log for pod payments-api-7d9f8c6b5-x4k2p: CrashLoopBackOff"
+      },
+      {
+        "kind": "span",
+        "id": "SPN-E1",
+        "note": "payments-api SERVER span failed with UC, status 503"
+      }
+    ],
+    "ruled_out": [
+      {
+        "commit_sha": null,
+        "object_kind": "Service",
+        "object_name": "payments-api",
+        "fields": [],
+        "mechanism_match": false,
+        "location_match": false,
+        "direction_match": false,
+        "minutes_before_decision": null,
+        "score_tuple": [
+          0,
+          0,
+          0,
+          -1000000
+        ],
+        "ruled_out_reason": "payments-api is not the cause: failures are confined to pod payments-api-7d9f8c6b5-x4k2p, 1 of 6 replicas"
+      }
+    ],
+    "ranked": [],
+    "missing_evidence": [],
+    "wording": "caused_by"
+  },
+  "impact": {
+    "severity": "SEV-2",
+    "severity_reason": "Degradation confined to one pod (payments-api-7d9f8c6b5-x4k2p); user-visible 12/30,000 = 0.04%, burn 0.4x below the tier-1 page threshold 14.4x.",
+    "blast_radius": [
+      "pod payments-api-7d9f8c6b5-x4k2p (payments-api, 1 of 6 replicas): 12 failed requests"
+    ],
+    "user_visible_requests": 30000,
+    "user_visible_error_rate": 0.0004,
+    "internal_error_rate": 0.0004,
+    "amplification": null
+  },
+  "ai": null,
+  "injections": [],
+  "plan": null,
+  "actions": [],
+  "verification": null,
+  "budget": {
+    "consumed": 12,
+    "consumed_pct": 0.0,
+    "remaining_pct": 100.0
+  },
+  "history": [
+    {
+      "event_type": "incident_detected",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "scenario E replayed (corrected reading)"
+    },
+    {
+      "event_type": "indicator_computed",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "user-visible 12/30,000 = 0.04%, burn 0.4x (sustained)"
+    },
+    {
+      "event_type": "cause_attributed",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "UC: Pod/payments-api-7d9f8c6b5-x4k2p"
+    },
+    {
+      "event_type": "severity_changed",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "SEV-2: Degradation confined to one pod (payments-api-7d9f8c6b5-x4k2p); user-visible 12/30,000 = 0.04%, burn 0.4x below the tier-1 page threshold 14.4x."
+    },
+    {
+      "event_type": "no_page_recorded",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "user-visible SLO not burning on any tier the data covers"
+    }
+  ]
+}

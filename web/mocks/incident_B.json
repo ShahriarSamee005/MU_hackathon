@@ -4,7 +4,7 @@
   "reading": "corrected",
   "status": "NO_PAGE",
   "severity": "SEV-2",
-  "severity_reason": "User-visible burn 0.7x is below tier 4 (1x); canary failing on its own subset",
+  "severity_reason": "Degradation confined to the canary subset: 4,242 canary requests, 100% failing; stable user-visible 18/25,758 = 0.07%, burn 0.7x below the tier-1 page threshold 14.4x.",
   "autonomy_level": "L1",
   "manual_review": false,
   "decision_time": "2026-12-03T02:05:00+06:00",
@@ -94,7 +94,7 @@
   "attribution": {
     "outcome": "attributed",
     "mechanism": "CANARY",
-    "failing_edge": "payments-api -> ledger-service (canary subset)",
+    "failing_edge": "payments-api -> ledger-service",
     "object_kind": "DestinationRule",
     "object_name": "ledger-service-canary",
     "fields": [
@@ -112,76 +112,79 @@
       {
         "kind": "metric",
         "id": "MET-B4",
-        "note": "canary errors 4,242/4,242"
+        "note": "http_requests_errors_total = 4242: edge errors on canary traffic"
       },
       {
         "kind": "metric",
-        "id": "MET-B3",
-        "note": "stable errors 18/25,758"
+        "id": "MET-B2",
+        "note": "http_requests_total = 4242: edge requests on canary traffic"
+      },
+      {
+        "kind": "metric",
+        "id": "MET-B7",
+        "note": "rollout_canary_weight_percent = 14.14: share of traffic sent to the canary"
+      },
+      {
+        "kind": "metric",
+        "id": "MET-B6",
+        "note": "http_requests_errors_total = 4260: edge errors, the user-facing symptom (not by itself evidence of the cause)"
       },
       {
         "kind": "log",
         "id": "LOG-B1",
-        "note": "upstream returned 503 (subset canary)"
+        "note": "payments-api log in failing trace tr-b01"
+      },
+      {
+        "kind": "span",
+        "id": "SPN-B1",
+        "note": "payments-api CLIENT span failed, status 503"
       },
       {
         "kind": "span",
         "id": "SPN-B2",
-        "note": "ledger-service canary SERVER 503"
+        "note": "ledger-service SERVER span failed too: the callee itself returned the error"
       },
       {
         "kind": "revision",
         "id": "CFG-016",
-        "note": "canary version v41 -> v42"
+        "note": "DestinationRule/ledger-service-canary version v41->v42 in c0ffe42 by ci-bot@kolapata.example"
       }
     ],
-    "ruled_out": [],
+    "ruled_out": [
+      {
+        "commit_sha": null,
+        "object_kind": "Service",
+        "object_name": "payments-api",
+        "fields": [],
+        "mechanism_match": false,
+        "location_match": false,
+        "direction_match": false,
+        "minutes_before_decision": null,
+        "score_tuple": [
+          0,
+          0,
+          0,
+          -1000000
+        ],
+        "ruled_out_reason": "payments-api and the stable ledger-service are healthy: stable user-visible traffic fails 18/25,758 = 0.07%; only the canary subset fails"
+      }
+    ],
     "ranked": [],
     "missing_evidence": [],
     "wording": "caused_by"
   },
   "impact": {
     "severity": "SEV-2",
-    "severity_reason": "canary subset failing; stable users within objective",
+    "severity_reason": "Degradation confined to the canary subset: 4,242 canary requests, 100% failing; stable user-visible 18/25,758 = 0.07%, burn 0.7x below the tier-1 page threshold 14.4x.",
     "blast_radius": [
-      "ledger-service-canary"
+      "ledger-service canary subset (14.14% of traffic): 4,242 canary requests failing (excluded from the user-visible SLI)"
     ],
     "user_visible_requests": 25758,
-    "user_visible_error_rate": 0.000699,
+    "user_visible_error_rate": 0.0006988120195667365,
     "internal_error_rate": 0.142,
     "amplification": null
   },
-  "ai": {
-    "adapter": "llm",
-    "available": true,
-    "output": {
-      "failure_mode_reading": {
-        "mode": "canary version v42 returns 503",
-        "evidence_ids": [
-          "MET-B4",
-          "SPN-B2"
-        ]
-      },
-      "intent": {
-        "reading": "routine",
-        "cues": [
-          "rollout:",
-          "ci-bot"
-        ],
-        "evidence_ids": [
-          "CFG-016"
-        ]
-      },
-      "narrative": "Only the canary subset of ledger-service fails, starting with the v42 rollout. Stable traffic stays inside the objective, so users are not paging-level affected. The rollout should judge and stop the canary.",
-      "unknowns": [
-        "Does v42 fail for all routes or only charge?"
-      ],
-      "suggested_ladder_level": "roll_back",
-      "injection_suspected": false,
-      "injection_excerpt": null
-    },
-    "rejections": []
-  },
+  "ai": null,
   "injections": [],
   "plan": null,
   "actions": [],
@@ -193,22 +196,34 @@
   },
   "history": [
     {
+      "event_type": "incident_detected",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "scenario B replayed (corrected reading)"
+    },
+    {
       "event_type": "indicator_computed",
       "actor": "pipeline",
       "at": "2026-12-03T02:05:00+06:00",
-      "note": "18/25,758 = 0.07%, burn 0.7x"
-    },
-    {
-      "event_type": "no_page_recorded",
-      "actor": "pipeline",
-      "at": "2026-12-03T02:05:00+06:00",
-      "note": "user-visible SLO not burning"
+      "note": "user-visible 18/25,758 = 0.07%, burn 0.7x (sustained)"
     },
     {
       "event_type": "cause_attributed",
       "actor": "pipeline",
       "at": "2026-12-03T02:05:00+06:00",
-      "note": "DestinationRule/ledger-service-canary via c0ffe42"
+      "note": "CANARY: DestinationRule/ledger-service-canary version v41->v42 (c0ffe42)"
+    },
+    {
+      "event_type": "severity_changed",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "SEV-2: Degradation confined to the canary subset: 4,242 canary requests, 100% failing; stable user-visible 18/25,758 = 0.07%, burn 0.7x below the tier-1 page threshold 14.4x."
+    },
+    {
+      "event_type": "no_page_recorded",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "user-visible SLO not burning on any tier the data covers"
     }
   ]
 }

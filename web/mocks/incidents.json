@@ -2,7 +2,7 @@
   {
     "id": "INC-0001",
     "scenario_id": "A",
-    "status": "AWAITING_APPROVAL",
+    "status": "ATTRIBUTED",
     "severity": "SEV-1",
     "service": "payments-api",
     "failing_edge": "payments-api -> ledger-service",
@@ -17,9 +17,57 @@
     "status": "NO_PAGE",
     "severity": "SEV-2",
     "service": "payments-api",
-    "failing_edge": "payments-api -> ledger-service (canary subset)",
+    "failing_edge": "payments-api -> ledger-service",
     "burn": 0.6988120195667359,
     "budget_consumed_pct": 0.01,
+    "created_at": "2026-12-03T02:05:00+06:00",
+    "updated_at": "2026-12-03T02:05:00+06:00"
+  },
+  {
+    "id": "INC-0003",
+    "scenario_id": "E",
+    "status": "NO_PAGE",
+    "severity": "SEV-2",
+    "service": "payments-api",
+    "failing_edge": "payments-api",
+    "burn": 0.3999999999999997,
+    "budget_consumed_pct": 0.0,
+    "created_at": "2026-12-03T02:05:00+06:00",
+    "updated_at": "2026-12-03T02:05:00+06:00"
+  },
+  {
+    "id": "INC-0004",
+    "scenario_id": "F",
+    "status": "ATTRIBUTED",
+    "severity": "SEV-1",
+    "service": "payments-api",
+    "failing_edge": "payments-api -> ledger-service",
+    "burn": 141.99999999999986,
+    "budget_consumed_pct": 1.64,
+    "created_at": "2026-12-03T02:05:00+06:00",
+    "updated_at": "2026-12-03T02:05:00+06:00"
+  },
+  {
+    "id": "INC-0005",
+    "scenario_id": "G",
+    "status": "ATTRIBUTED",
+    "severity": "SEV-1",
+    "service": "payments-api",
+    "failing_edge": "payments-api -> ledger-service",
+    "burn": 141.99999999999986,
+    "budget_consumed_pct": 1.64,
+    "created_at": "2026-12-03T02:05:00+06:00",
+    "updated_at": "2026-12-03T02:05:00+06:00"
+  },
+  {
+    "id": "INC-0006",
+    "scenario_id": "H",
+    "status": "ATTRIBUTED",
+    "severity": "SEV-1",
+    "service": "payments-api",
+    "failing_edge": "payments-api -> ledger-service",
+    "burn": 656.7999999999995,
+    "budget_consumed_pct": 7.6,
     "created_at": "2026-12-03T02:05:00+06:00",
     "updated_at": "2026-12-03T02:05:00+06:00"
   }

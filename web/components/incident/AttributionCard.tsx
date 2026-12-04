@@ -101,7 +101,7 @@ export default function AttributionCard({ attribution: a }: { attribution: Attri
       <div>
         <div className="mb-1 text-xs text-muted">Evidence</div>
         <div className="flex flex-wrap gap-1.5">
-          {a.evidence.length ? a.evidence.map((e) => <EvidenceChip key={e.id} ev={e} />) : <span className="text-muted">none</span>}
+          {a.evidence.length ? a.evidence.map((e, i) => <EvidenceChip key={`${e.id}-${i}`} ev={e} />) : <span className="text-muted">none</span>}
         </div>
       </div>
 
