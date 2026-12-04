@@ -5,13 +5,18 @@
 import { ApiError } from "./api";
 import type {
   ActionRecord,
+  ConfigPatch,
+  ConfigUpdate,
+  ConfigView,
   HistoryEvent,
   IncidentDetail,
   IncidentStatus,
   IncidentSummary,
   RemediationPlan,
+  TrajectoryStep,
   Verification,
 } from "./types";
+import configSeed from "@/mocks/config.json";
 import incidentA from "@/mocks/incident_A.json";
 import incidentB from "@/mocks/incident_B.json";
 import incidentE from "@/mocks/incident_E.json";
@@ -27,6 +32,8 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 const store = new Map<string, IncidentDetail>(SEED.map((i) => [i.id, clone(i)]));
 const summaries = new Map<string, IncidentSummary>((incidentList as IncidentSummary[]).map((s) => [s.id, { ...s }]));
+// Config is held in memory like the API does; mock mode cannot recompute burn (that is the API's domain code).
+let config: ConfigView = clone(configSeed as unknown as ConfigView);
 
 function notFound(what: string, id: string): never {
   throw new ApiError(404, "NOT_FOUND", `Unknown ${what} ${id}`, { id });
@@ -73,6 +80,40 @@ function plan(inc: IncidentDetail, planId: string): RemediationPlan {
 }
 
 export const mockBackend = {
+  config: async (): Promise<ConfigView> => clone(config),
+
+  putConfig: async (patch: ConfigPatch): Promise<ConfigUpdate> => {
+    const next = clone(config);
+    if (patch.objective !== undefined) {
+      if (!(patch.objective > 0 && patch.objective < 1)) {
+        throw new ApiError(422, "VALIDATION_ERROR", "objective must be between 0 and 1", { fields: ["objective"] });
+      }
+      for (const svc of Object.values(next.slo.services)) svc.objective = patch.objective;
+    }
+    if (patch.reading) next.slo.reading = patch.reading;
+    if (patch.long_window_assumption) next.slo.long_window_assumption = patch.long_window_assumption;
+    for (const e of patch.exclusions ?? []) {
+      const rule = next.slo.exclusions.find((r) => r.id === e.id);
+      if (rule) rule.enabled = e.enabled;
+    }
+    if (patch.reasoning_adapter) next.agent.reasoning.adapter = patch.reasoning_adapter;
+    if (patch.autonomy) next.agent.autonomy.default = patch.autonomy;
+    if (patch.kill_switch !== undefined) next.agent.kill_switch = patch.kill_switch;
+    config = next;
+    return { config: clone(config), recompute: [] };
+  },
+
+  killSwitch: async (on: boolean): Promise<{ on: boolean }> => {
+    config = { ...config, agent: { ...config.agent, kill_switch: on } };
+    return { on };
+  },
+
+  /** the agent loop's steps only exist when A's API ran the pipeline */
+  trajectory: async (id: string): Promise<TrajectoryStep[]> => {
+    get(id);
+    return [];
+  },
+
   incidents: async (): Promise<IncidentSummary[]> => [...summaries.values()].map((s) => ({ ...s })),
   incident: async (id: string): Promise<IncidentDetail> => clone(get(id)),
 

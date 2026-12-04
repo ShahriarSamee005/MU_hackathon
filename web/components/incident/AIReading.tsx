@@ -63,11 +63,14 @@ export function AIReading({ ai, manualReview }: { ai: AIBlock | null; manualRevi
       )}
       {ai.rejections.length > 0 && (
         <div className="rounded border border-bad/50 bg-bad/5 p-2">
-          <div className="mb-1 text-xs font-semibold text-bad">Guardrail rejections</div>
+          <div className="mb-1 text-xs font-semibold text-bad">
+            Guardrail rejections ({ai.rejections.length}): each output refused by a named layer
+          </div>
           <ul className="space-y-0.5 font-mono text-xs">
             {ai.rejections.map((r, i) => (
               <li key={i}>
                 <span className="text-bad">{r.layer}</span> · {r.reason}
+                {r.fault && r.fault !== "fault" && <span className="text-muted"> [{r.fault}]</span>}
               </li>
             ))}
           </ul>

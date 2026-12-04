@@ -8,6 +8,7 @@ Run it whenever api/samples/*.json change, so the mocks never drift from what th
                        (a real, guardrail-checked Groq output) when that file exists, otherwise left null
   incidents.json     = the GET /incidents list built from those incidents
   evidence.json      = {scenario_id: {evidence_id: record}}: ids repeat across scenarios (CFG-014 is in A and G)
+  config.json        = the GET /config body ({slo, agent}) built from api/config/*.yaml, kill switch included
 
 Decide stand-in (UI development only): while a sample has no plan (A3 not merged yet), MOCK_DECIDE below adds a
 hand-written plan + guard results in SCHEMA shape, with the outcome PRD §7 expects (A held, F held twice, G refused
@@ -15,6 +16,7 @@ by self_heal_owner, H refused by target_value_sanity). As soon as A's samples ca
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import sys
 from pathlib import Path
@@ -132,6 +134,10 @@ def main() -> None:
 
     write("incidents.json", incidents)
     write("evidence.json", evidence)
+    # same shape as A's ApiService.config_view(); the kill switch starts from agent.yaml
+    agent = dataclasses.asdict(cfg.agent)
+    write("config.json", {"slo": dataclasses.asdict(cfg.slo),
+                          "agent": {**agent, "kill_switch": cfg.agent.autonomy.kill_switch}})
     print(f"mocks: {len(incidents)} incidents ({', '.join(i['scenario_id'] for i in incidents)}), "
           f"{sum(map(len, evidence.values()))} evidence records")
 

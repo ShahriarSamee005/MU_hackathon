@@ -1,0 +1,133 @@
+{
+  "slo": {
+    "reading": "corrected",
+    "long_window_assumption": "sustained",
+    "rps": 100,
+    "services": {
+      "payments-api": {
+        "name": "payments-api",
+        "edge_path": true,
+        "measured_at": "gateway-edge",
+        "objective": 0.999,
+        "window_days": 30
+      }
+    },
+    "exclusions": [
+      {
+        "id": "canary-route",
+        "enabled": true,
+        "match": {
+          "is_canary": true
+        }
+      },
+      {
+        "id": "mesh-local-rate-limit",
+        "enabled": true,
+        "match": {
+          "mesh_rejected": true
+        }
+      },
+      {
+        "id": "retried-attempt",
+        "enabled": true,
+        "match": {
+          "attempt_number_gt": 1
+        }
+      }
+    ],
+    "burn_rate_ladder": [
+      {
+        "tier": 1,
+        "long": "1h",
+        "short": "5m",
+        "factor": 14.4,
+        "action": "page"
+      },
+      {
+        "tier": 2,
+        "long": "6h",
+        "short": "30m",
+        "factor": 6.0,
+        "action": "page"
+      },
+      {
+        "tier": 3,
+        "long": "1d",
+        "short": "2h",
+        "factor": 3.0,
+        "action": "page"
+      },
+      {
+        "tier": 4,
+        "long": "3d",
+        "short": "6h",
+        "factor": 1.0,
+        "action": "page"
+      }
+    ],
+    "safety": {
+      "human_change_hold_minutes": 30,
+      "emergency_pattern": "^EMERGENCY-",
+      "bot_authors_pattern": "^(ci-bot|.*-bot|system:serviceaccount:)"
+    },
+    "timezone": {
+      "store": "UTC",
+      "display": "+06:00"
+    }
+  },
+  "agent": {
+    "reasoning": {
+      "adapter": "llm",
+      "llm": {
+        "provider": "groq",
+        "model": "env:GROQ_MODEL",
+        "endpoint": "https://api.groq.com/openai/v1/chat/completions",
+        "timeout_seconds": 30
+      }
+    },
+    "autonomy": {
+      "default": "L1",
+      "per_action": {
+        "retry_with_backoff": "L3",
+        "refresh": "L3",
+        "circuit_break_single_route": "L3",
+        "open_revert_pr": "L1",
+        "roll_back": "L2",
+        "quarantine": "L2"
+      },
+      "kill_switch": false
+    },
+    "tools": {
+      "read": [
+        "query_metrics",
+        "query_logs",
+        "get_trace",
+        "list_changes",
+        "get_revision"
+      ],
+      "propose": [
+        "propose_attribution",
+        "propose_plan",
+        "ask_operator"
+      ],
+      "write": [
+        "open_revert_pr",
+        "apply_simulated_action"
+      ]
+    },
+    "budgets": {
+      "max_agent_steps": 12,
+      "max_tool_calls": 30,
+      "max_tokens": 60000,
+      "max_wall_clock_seconds": 300,
+      "max_identical_plans": 2,
+      "max_actions_per_hour": 3
+    },
+    "approvals": {
+      "timeout_minutes": 10,
+      "on_timeout": "escalate"
+    },
+    "max_retries": 1,
+    "kill_switch": false
+  }
+}

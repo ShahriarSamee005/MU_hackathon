@@ -5,7 +5,7 @@
 import { api, ApiError } from "./api";
 import { USE_MOCKS } from "./config";
 import { mockBackend } from "./mockBackend";
-import type { IncidentDetail, IncidentSummary } from "./types";
+import type { ConfigView, IncidentDetail, IncidentSummary, TrajectoryStep } from "./types";
 import evidenceByScenario from "@/mocks/evidence.json";
 
 // evidence ids repeat across scenarios (the same CFG id can appear in two), so look up within the incident's scenario
@@ -29,6 +29,14 @@ export async function getEvidence(incidentId: string, evidenceId: string): Promi
 
 export const getHealth = () => api.health();
 
+export async function getConfig(): Promise<ConfigView> {
+  return USE_MOCKS ? mockBackend.config() : api.getConfig();
+}
+
+export async function getTrajectory(incidentId: string): Promise<TrajectoryStep[]> {
+  return USE_MOCKS ? mockBackend.trajectory(incidentId) : api.trajectory(incidentId);
+}
+
 /** Write endpoints (SCHEMA.md §4.1). Same signatures in both modes. */
 export const ops = USE_MOCKS
   ? {
@@ -38,6 +46,11 @@ export const ops = USE_MOCKS
       action: mockBackend.action,
       verify: mockBackend.verify,
       close: mockBackend.close,
+      putConfig: mockBackend.putConfig,
+      killSwitch: (on: boolean) => mockBackend.killSwitch(on),
+      reseed: async (seed: number): Promise<{ fixtures_dir: string; seed: number }> => {
+        throw new ApiError(503, "SOURCE_UNAVAILABLE", `Reseed (seed ${seed}) needs the API: mock data is fixed`, {});
+      },
     }
   : {
       runScenario: (id: string) => api.runScenario(id),
@@ -46,4 +59,7 @@ export const ops = USE_MOCKS
       action: api.action,
       verify: api.verify,
       close: api.close,
+      putConfig: api.putConfig,
+      killSwitch: api.killSwitch,
+      reseed: api.reseed,
     };
