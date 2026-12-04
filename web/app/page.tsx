@@ -1,17 +1,35 @@
-// Command Center (DESIGN.md §4.1). P0 placeholder: no real data yet.
+"use client";
 
-const sections = ["Run scenario", "Incidents", "Error budget"];
+// Command Center (DESIGN.md §4.1, APPFLOW.md §3).
+import BudgetStrip from "@/components/command/BudgetStrip";
+import IncidentList from "@/components/command/IncidentList";
+import ScenarioRunner from "@/components/command/ScenarioRunner";
+import { Section } from "@/components/ui";
+import { getIncidents } from "@/lib/data";
+import { usePoll } from "@/lib/usePoll";
 
 export default function CommandCenterPage() {
+  const { data: incidents, loading, error } = usePoll("incidents", getIncidents);
+
   return (
     <div className="space-y-4">
       <h1 className="text-lg font-semibold">Command Center</h1>
-      {sections.map((title) => (
-        <section key={title} className="rounded-[8px] border border-border bg-surface p-4">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">{title}</h2>
-          <p className="mt-2 text-muted">Placeholder: wired up in P1.</p>
-        </section>
-      ))}
+      <Section title="Run scenario">
+        <ScenarioRunner />
+      </Section>
+      <Section
+        title="Incidents"
+        right={error && incidents ? <span className="text-xs text-warn">refresh failed · showing last data</span> : null}
+      >
+        {error && !incidents ? (
+          <p className="text-bad">Could not load incidents.</p>
+        ) : (
+          <IncidentList incidents={incidents} loading={loading} />
+        )}
+      </Section>
+      <Section title="Error budget">
+        <BudgetStrip incidents={incidents} />
+      </Section>
     </div>
   );
 }

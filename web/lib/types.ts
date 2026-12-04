@@ -463,6 +463,8 @@ export interface IncidentSummary {
   service?: string;
   failing_edge?: string | null;
   burn?: number | null;
+  /** incidents.budget_consumed_pct (SCHEMA.md §3) */
+  budget_consumed_pct?: number | null;
   created_at?: ISODateTime;
   updated_at?: ISODateTime;
 }

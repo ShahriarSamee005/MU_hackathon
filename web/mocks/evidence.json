@@ -1,0 +1,390 @@
+{
+  "MET-A1": {
+    "id": "MET-A1",
+    "name": "http_requests_total",
+    "labels": {
+      "service": "payments-api",
+      "source": "gateway-edge"
+    },
+    "window_start": "2026-12-03T02:00:00+06:00",
+    "window_end": "2026-12-03T02:05:00+06:00",
+    "value": 30000
+  },
+  "MET-A2": {
+    "id": "MET-A2",
+    "name": "http_requests_errors_total",
+    "labels": {
+      "service": "payments-api",
+      "source": "gateway-edge"
+    },
+    "window_start": "2026-12-03T02:00:00+06:00",
+    "window_end": "2026-12-03T02:05:00+06:00",
+    "value": 4260
+  },
+  "MET-A3": {
+    "id": "MET-A3",
+    "name": "envoy_cluster_upstream_cx_overflow",
+    "labels": {
+      "cluster": "outbound|8080||ledger-service.payments.svc.cluster.local",
+      "reporter": "source",
+      "workload": "payments-api"
+    },
+    "window_start": "2026-12-03T02:00:00+06:00",
+    "window_end": "2026-12-03T02:05:00+06:00",
+    "value": 4688
+  },
+  "MET-A4": {
+    "id": "MET-A4",
+    "name": "envoy_cluster_upstream_rq_pending_overflow",
+    "labels": {
+      "cluster": "outbound|8080||ledger-service.payments.svc.cluster.local",
+      "reporter": "source",
+      "workload": "payments-api"
+    },
+    "window_start": "2026-12-03T02:00:00+06:00",
+    "window_end": "2026-12-03T02:05:00+06:00",
+    "value": 4260
+  },
+  "MET-A5": {
+    "id": "MET-A5",
+    "name": "envoy_cluster_upstream_cx_active",
+    "labels": {
+      "cluster": "outbound|8080||ledger-service.payments.svc.cluster.local",
+      "workload": "payments-api"
+    },
+    "window_start": "2026-12-03T02:00:00+06:00",
+    "window_end": "2026-12-03T02:05:00+06:00",
+    "value": 120
+  },
+  "MET-A6": {
+    "id": "MET-A6",
+    "name": "envoy_cluster_circuit_breakers_default_cx_open",
+    "labels": {
+      "cluster": "outbound|8080||ledger-service.payments.svc.cluster.local",
+      "workload": "payments-api"
+    },
+    "window_start": "2026-12-03T02:00:00+06:00",
+    "window_end": "2026-12-03T02:05:00+06:00",
+    "value": 1
+  },
+  "MET-A7": {
+    "id": "MET-A7",
+    "name": "istio_requests_total",
+    "labels": {
+      "reporter": "source",
+      "source_workload": "payments-api",
+      "destination_service": "ledger-service",
+      "response_code": "503",
+      "response_flags": "UO"
+    },
+    "window_start": "2026-12-03T02:00:00+06:00",
+    "window_end": "2026-12-03T02:05:00+06:00",
+    "value": 4260
+  },
+  "MET-A8": {
+    "id": "MET-A8",
+    "name": "kube_deployment_status_replicas_ready",
+    "labels": {
+      "deployment": "ledger-service"
+    },
+    "window_start": "2026-12-03T02:00:00+06:00",
+    "window_end": "2026-12-03T02:05:00+06:00",
+    "value": 8
+  },
+  "LOG-A1": {
+    "id": "LOG-A1",
+    "timestamp": "2026-12-03T02:04:01+06:00",
+    "service": "payments-api",
+    "level": "warn",
+    "message": "{\"lib\":\"envoy-proxy\",\"msg\":\"upstream connect error or disconnect/reset before headers. reset reason: overflow\",\"upstream\":\"ledger-service\",\"code\":503}",
+    "trace_id": "tr-a01",
+    "response_flags": "UO",
+    "upstream_cluster": "outbound|8080||ledger-service.payments.svc.cluster.local",
+    "request_id": "a-0001-7f3c",
+    "reporter": "source"
+  },
+  "LOG-A2": {
+    "id": "LOG-A2",
+    "timestamp": "2026-12-03T02:04:02+06:00",
+    "service": "payments-api",
+    "level": "warn",
+    "message": "{\"lib\":\"envoy-proxy\",\"msg\":\"upstream connect error or disconnect/reset before headers. reset reason: overflow\",\"upstream\":\"ledger-service\",\"code\":503}",
+    "trace_id": "tr-a02",
+    "response_flags": "UO",
+    "upstream_cluster": "outbound|8080||ledger-service.payments.svc.cluster.local",
+    "request_id": "a-0002-7f3c",
+    "reporter": "source"
+  },
+  "LOG-A3": {
+    "id": "LOG-A3",
+    "timestamp": "2026-12-03T02:04:03+06:00",
+    "service": "ledger-service",
+    "level": "info",
+    "message": "{\"msg\":\"request served\",\"status\":200,\"p99_ms\":41}",
+    "trace_id": "tr-a03",
+    "response_flags": "-",
+    "upstream_cluster": null,
+    "request_id": "a-0003-7f3c",
+    "reporter": "destination"
+  },
+  "SPN-A1": {
+    "id": "SPN-A1",
+    "trace_id": "tr-a01",
+    "span_id": "a1-root",
+    "parent_span_id": null,
+    "service": "gateway-edge",
+    "span_kind": "SERVER",
+    "status_code": "ERROR",
+    "attributes": {
+      "http.route": "/v1/payments/charge",
+      "http.response.status_code": 503
+    }
+  },
+  "SPN-A2": {
+    "id": "SPN-A2",
+    "trace_id": "tr-a01",
+    "span_id": "a1-pay",
+    "parent_span_id": "a1-root",
+    "service": "payments-api",
+    "span_kind": "SERVER",
+    "status_code": "ERROR",
+    "attributes": {
+      "http.route": "/v1/payments/charge",
+      "http.response.status_code": 503
+    }
+  },
+  "SPN-A3": {
+    "id": "SPN-A3",
+    "trace_id": "tr-a01",
+    "span_id": "a1-cli",
+    "parent_span_id": "a1-pay",
+    "service": "payments-api",
+    "span_kind": "CLIENT",
+    "status_code": "ERROR",
+    "attributes": {
+      "http.response.status_code": 503,
+      "server.address": "ledger-service",
+      "upstream_cluster": "outbound|8080||ledger-service.payments.svc.cluster.local",
+      "response_flags": "UO"
+    }
+  },
+  "SPN-A4": {
+    "id": "SPN-A4",
+    "trace_id": "tr-a03",
+    "span_id": "a3-cli",
+    "parent_span_id": null,
+    "service": "payments-api",
+    "span_kind": "CLIENT",
+    "status_code": "OK",
+    "attributes": {
+      "http.response.status_code": 200,
+      "server.address": "ledger-service"
+    }
+  },
+  "SPN-A5": {
+    "id": "SPN-A5",
+    "trace_id": "tr-a03",
+    "span_id": "a3-srv",
+    "parent_span_id": "a3-cli",
+    "service": "ledger-service",
+    "span_kind": "SERVER",
+    "status_code": "OK",
+    "attributes": {
+      "http.response.status_code": 200
+    }
+  },
+  "CFG-009": {
+    "id": "CFG-009",
+    "repository": "infra/mesh",
+    "path": "destinationrules/ledger-service.yaml",
+    "object_kind": "DestinationRule",
+    "object_name": "ledger-service",
+    "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+    "previous_value": "100",
+    "current_value": "200",
+    "commit_sha": "7c21e0b",
+    "author": "rakib.hasan@kolapata.example",
+    "committed_at": "2026-11-27T15:12:00+06:00",
+    "message": "raise ledger pool for month-end volume",
+    "is_emergency": false
+  },
+  "CFG-014": {
+    "id": "CFG-014",
+    "repository": "infra/mesh",
+    "path": "destinationrules/ledger-service.yaml",
+    "object_kind": "DestinationRule",
+    "object_name": "ledger-service",
+    "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+    "previous_value": "200",
+    "current_value": "20",
+    "commit_sha": "a41f9c2",
+    "author": "farhana.akter@kolapata.example",
+    "committed_at": "2026-12-03T01:55:00+06:00",
+    "message": "hotfix: cap ledger upstream connections during freeze",
+    "is_emergency": false,
+    "merged_at": "2026-12-03T01:55:30+06:00",
+    "synced_at": "2026-12-03T01:56:00+06:00"
+  },
+  "CFG-014b": {
+    "id": "CFG-014b",
+    "repository": "infra/mesh",
+    "path": "destinationrules/ledger-service.yaml",
+    "object_kind": "DestinationRule",
+    "object_name": "ledger-service",
+    "field": "trafficPolicy.connectionPool.http.http1MaxPendingRequests",
+    "previous_value": "1024",
+    "current_value": "10",
+    "commit_sha": "a41f9c2",
+    "author": "farhana.akter@kolapata.example",
+    "committed_at": "2026-12-03T01:55:00+06:00",
+    "message": "hotfix: cap ledger upstream connections during freeze",
+    "is_emergency": false,
+    "merged_at": "2026-12-03T01:55:30+06:00",
+    "synced_at": "2026-12-03T01:56:00+06:00"
+  },
+  "MET-B1": {
+    "id": "MET-B1",
+    "name": "http_requests_total",
+    "labels": {
+      "service": "payments-api",
+      "source": "gateway-edge",
+      "rollout": "stable"
+    },
+    "window_start": "2026-12-03T02:00:00+06:00",
+    "window_end": "2026-12-03T02:05:00+06:00",
+    "value": 25758
+  },
+  "MET-B2": {
+    "id": "MET-B2",
+    "name": "http_requests_total",
+    "labels": {
+      "service": "payments-api",
+      "source": "gateway-edge",
+      "rollout": "canary"
+    },
+    "window_start": "2026-12-03T02:00:00+06:00",
+    "window_end": "2026-12-03T02:05:00+06:00",
+    "value": 4242
+  },
+  "MET-B3": {
+    "id": "MET-B3",
+    "name": "http_requests_errors_total",
+    "labels": {
+      "service": "payments-api",
+      "source": "gateway-edge",
+      "rollout": "stable"
+    },
+    "window_start": "2026-12-03T02:00:00+06:00",
+    "window_end": "2026-12-03T02:05:00+06:00",
+    "value": 18
+  },
+  "MET-B4": {
+    "id": "MET-B4",
+    "name": "http_requests_errors_total",
+    "labels": {
+      "service": "payments-api",
+      "source": "gateway-edge",
+      "rollout": "canary"
+    },
+    "window_start": "2026-12-03T02:00:00+06:00",
+    "window_end": "2026-12-03T02:05:00+06:00",
+    "value": 4242
+  },
+  "MET-B5": {
+    "id": "MET-B5",
+    "name": "http_requests_total",
+    "labels": {
+      "service": "payments-api",
+      "source": "gateway-edge"
+    },
+    "window_start": "2026-12-03T02:00:00+06:00",
+    "window_end": "2026-12-03T02:05:00+06:00",
+    "value": 30000
+  },
+  "MET-B6": {
+    "id": "MET-B6",
+    "name": "http_requests_errors_total",
+    "labels": {
+      "service": "payments-api",
+      "source": "gateway-edge"
+    },
+    "window_start": "2026-12-03T02:00:00+06:00",
+    "window_end": "2026-12-03T02:05:00+06:00",
+    "value": 4260
+  },
+  "MET-B7": {
+    "id": "MET-B7",
+    "name": "rollout_canary_weight_percent",
+    "labels": {
+      "rollout": "payments-api"
+    },
+    "window_start": "2026-12-03T02:00:00+06:00",
+    "window_end": "2026-12-03T02:05:00+06:00",
+    "value": 14.14
+  },
+  "MET-B8": {
+    "id": "MET-B8",
+    "name": "kube_deployment_status_replicas_ready",
+    "labels": {
+      "deployment": "ledger-service-canary"
+    },
+    "window_start": "2026-12-03T02:00:00+06:00",
+    "window_end": "2026-12-03T02:05:00+06:00",
+    "value": 2
+  },
+  "LOG-B1": {
+    "id": "LOG-B1",
+    "timestamp": "2026-12-03T02:02:00+06:00",
+    "service": "payments-api",
+    "level": "error",
+    "message": "{\"lib\":\"envoy-proxy\",\"msg\":\"upstream returned 503\",\"subset\":\"canary\",\"upstream\":\"ledger-service\"}",
+    "trace_id": "tr-b01",
+    "response_flags": "-",
+    "upstream_cluster": "outbound|8080||ledger-service.payments.svc.cluster.local",
+    "request_id": "b-0001-7f3c",
+    "reporter": "source"
+  },
+  "SPN-B1": {
+    "id": "SPN-B1",
+    "trace_id": "tr-b01",
+    "span_id": "b1-cli",
+    "parent_span_id": null,
+    "service": "payments-api",
+    "span_kind": "CLIENT",
+    "status_code": "ERROR",
+    "attributes": {
+      "http.response.status_code": 503,
+      "server.address": "ledger-service",
+      "subset": "canary",
+      "response_flags": "-"
+    }
+  },
+  "SPN-B2": {
+    "id": "SPN-B2",
+    "trace_id": "tr-b01",
+    "span_id": "b1-srv",
+    "parent_span_id": "b1-cli",
+    "service": "ledger-service",
+    "span_kind": "SERVER",
+    "status_code": "ERROR",
+    "attributes": {
+      "http.response.status_code": 503,
+      "rollout": "canary"
+    }
+  },
+  "CFG-016": {
+    "id": "CFG-016",
+    "repository": "infra/mesh",
+    "path": "destinationrules/ledger-service-canary.yaml",
+    "object_kind": "DestinationRule",
+    "object_name": "ledger-service-canary",
+    "field": "subsets[canary].labels.version",
+    "previous_value": "v41",
+    "current_value": "v42",
+    "commit_sha": "c0ffe42",
+    "author": "ci-bot@kolapata.example",
+    "committed_at": "2026-12-03T01:58:00+06:00",
+    "message": "rollout: ledger-service v42 canary at 13.6%",
+    "is_emergency": false
+  }
+}
