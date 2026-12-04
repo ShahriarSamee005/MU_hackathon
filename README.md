@@ -158,7 +158,14 @@ Telemetry comes from the organisers' fixtures; Part II scenarios (Q) are measure
 
 ## Frozen commit
 
-_To be filled at code freeze (P5): the final commit hash given to the judges._
+The frozen code is **the commit tagged `final`**. Print its hash with:
+
+```bash
+git fetch --tags && git rev-parse final
+```
+
+The hash is not written here, because writing it into this file would change the commit. No source code, prompt,
+model or configuration changed after that tag (statement Section 15).
 
 ## Attribution
 
