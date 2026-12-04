@@ -18,41 +18,41 @@
         "enabled": true,
         "removed": 4242,
         "sli_without_rule": 0.858,
-        "explain": "canary traffic is a rollout experiment, judged by the rollout, not the SLO"
+        "explain": "removed 4,242 requests: canary-route (is_canary = true)"
       },
       {
         "rule_id": "mesh-local-rate-limit",
         "enabled": true,
         "removed": 0,
-        "sli_without_rule": 0.999301,
-        "explain": "requests shed by the mesh local rate limit by design"
+        "sli_without_rule": 0.9993011879804332,
+        "explain": "removed 0 requests: mesh-local-rate-limit (mesh_rejected = true)"
       },
       {
         "rule_id": "retried-attempt",
         "enabled": true,
         "removed": 0,
-        "sli_without_rule": 0.999301,
-        "explain": "attempts after the first: the user sees one request"
+        "sli_without_rule": 0.9993011879804332,
+        "explain": "removed 0 requests: retried-attempt (attempt_number > 1)"
       }
     ],
     "user_visible_total": 25758,
     "user_visible_errors": 18,
-    "user_visible_error_rate": 0.000699,
-    "sli": 0.999301,
+    "user_visible_error_rate": 0.0006988120195667365,
+    "sli": 0.9993011879804332,
     "objective": 0.999,
     "budget_total": 259200.00000000023,
     "budget_consumed": 18,
-    "budget_consumed_pct": 0.0069,
-    "budget_remaining_pct": 99.9931,
+    "budget_consumed_pct": 0.006944444444444438,
+    "budget_remaining_pct": 99.99305555555556,
     "burn": {
       "short_window": "5m",
       "long_window": "1h",
-      "short_burn": 0.7,
-      "long_burn_sustained": 0.7,
-      "long_burn_clean_prior": 0.06,
-      "long_burn_used": 0.7,
+      "short_burn": 0.6988120195667359,
+      "long_burn_sustained": 0.6988120195667359,
+      "long_burn_clean_prior": 0.058234334963894664,
+      "long_burn_used": 0.6988120195667359,
       "assumption": "sustained",
-      "single_window_burn": 0.7,
+      "single_window_burn": 0.6988120195667359,
       "tiers": [
         {
           "tier": 1,
@@ -84,9 +84,9 @@
         }
       ]
     },
-    "metric_path_error_rate": null,
+    "metric_path_error_rate": 0.0006988120195667365,
     "path_mismatch_warning": null,
-    "canary_health": 0.0,
+    "canary_health": 1.0,
     "shed_rate": null,
     "retry": null,
     "is_burning": false
@@ -188,8 +188,8 @@
   "verification": null,
   "budget": {
     "consumed": 18,
-    "consumed_pct": 0.0069,
-    "remaining_pct": 99.9931
+    "consumed_pct": 0.01,
+    "remaining_pct": 99.99
   },
   "history": [
     {

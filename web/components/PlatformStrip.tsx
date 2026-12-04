@@ -19,7 +19,8 @@ function Light({ label, state, title }: { label: string; state: Dot; title: stri
 export default function PlatformStrip() {
   const { data, loading, apiUp } = useHealth();
   const api: Dot = loading ? "unknown" : apiUp ? "ok" : "bad";
-  const db: Dot = !apiUp || !data ? "unknown" : data.db === "ok" ? "ok" : "bad";
+  // A field missing from /health means "not reported yet" (grey), not "down" (red).
+  const db: Dot = !apiUp || !data?.db ? "unknown" : data.db === "ok" ? "ok" : "bad";
   const ai: Dot = !apiUp || !data?.ai ? "unknown" : data.ai.available ? "ok" : "bad";
 
   return (
@@ -35,7 +36,7 @@ export default function PlatformStrip() {
       <span>
         Mode:{" "}
         <span className={data?.mode === "degraded" ? "text-warn" : "text-text"}>
-          {apiUp && data ? data.mode : "—"}
+          {apiUp && data?.mode ? data.mode : "—"}
         </span>
       </span>
       {USE_MOCKS && (

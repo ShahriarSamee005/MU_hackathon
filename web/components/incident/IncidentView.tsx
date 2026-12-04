@@ -19,7 +19,11 @@ import { usePoll } from "@/lib/usePoll";
 
 function ObserveExtras({ o }: { o: ObserveResult }) {
   const items: React.ReactNode[] = [];
-  if (o.canary_health != null) items.push(<Stat key="c" label="canary success" value={pct(o.canary_health)} tone="text-warn" />);
+  // TECHSPEC §5: canary_health = canary errors / canary total (an error rate)
+  if (o.canary_health != null)
+    items.push(
+      <Stat key="c" label="canary error rate" value={pct(o.canary_health)} tone={o.canary_health > 0 ? "text-bad" : "text-ok"} />,
+    );
   if (o.shed_rate != null) items.push(<Stat key="s" label="shed rate" value={pct(o.shed_rate)} />);
   if (o.retry) {
     items.push(<Stat key="r1" label="failed attempts" value={pct(o.retry.failed_attempt_rate)} />);

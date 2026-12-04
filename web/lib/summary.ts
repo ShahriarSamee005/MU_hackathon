@@ -28,11 +28,11 @@ export function oneLineSummary(inc: IncidentDetail): string {
   const a = inc.attribution;
   const parts: string[] = [];
 
-  const service = a?.failing_edge?.split(" -> ")[0] ?? inc.impact?.blast_radius?.[0] ?? "Service";
+  const service = a?.failing_edge?.split(" -> ")[0] ?? inc.impact?.blast_radius?.[0];
   if (o) {
     parts.push(
       o.is_burning
-        ? `${service} failing ${pct(o.user_visible_error_rate)} for users (burn ${burn(o.burn.long_burn_used)})`
+        ? `${service ? `${service} failing` : "Users failing"} ${pct(o.user_visible_error_rate)} (burn ${burn(o.burn.long_burn_used)})`
         : `No page: user-visible ${pct(o.user_visible_error_rate)} (burn ${burn(o.burn.long_burn_used)}) is within the objective`,
     );
   }

@@ -3,7 +3,15 @@
 import type { AIBlock, Injection } from "@/lib/types";
 
 export function AIReading({ ai, manualReview }: { ai: AIBlock | null; manualReview: boolean }) {
-  if (!ai || !ai.available) {
+  if (!ai) {
+    return (
+      <div className="rounded-[8px] border border-dashed border-border p-3 text-sm text-muted">
+        <span className="mr-2 rounded bg-muted/20 px-1.5 py-0.5 font-mono text-xs">AI</span>
+        AI reading not run yet
+      </div>
+    );
+  }
+  if (!ai.available) {
     return (
       <div className="rounded-[8px] border border-border bg-surface-2 p-3 text-sm text-muted">
         <span className="mr-2 rounded bg-muted/20 px-1.5 py-0.5 font-mono text-xs">AI</span>

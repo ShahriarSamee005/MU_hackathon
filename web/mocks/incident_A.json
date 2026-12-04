@@ -18,21 +18,21 @@
         "enabled": true,
         "removed": 0,
         "sli_without_rule": 0.858,
-        "explain": "canary traffic is a rollout experiment, judged by the rollout, not the SLO"
+        "explain": "removed 0 requests: canary-route (is_canary = true)"
       },
       {
         "rule_id": "mesh-local-rate-limit",
         "enabled": true,
         "removed": 0,
         "sli_without_rule": 0.858,
-        "explain": "requests shed by the mesh local rate limit by design"
+        "explain": "removed 0 requests: mesh-local-rate-limit (mesh_rejected = true)"
       },
       {
         "rule_id": "retried-attempt",
         "enabled": true,
         "removed": 0,
         "sli_without_rule": 0.858,
-        "explain": "attempts after the first: the user sees one request"
+        "explain": "removed 0 requests: retried-attempt (attempt_number > 1)"
       }
     ],
     "user_visible_total": 30000,
@@ -42,17 +42,17 @@
     "objective": 0.999,
     "budget_total": 259200.00000000023,
     "budget_consumed": 4260,
-    "budget_consumed_pct": 1.6435,
-    "budget_remaining_pct": 98.3565,
+    "budget_consumed_pct": 1.643518518518517,
+    "budget_remaining_pct": 98.35648148148148,
     "burn": {
       "short_window": "5m",
       "long_window": "1h",
-      "short_burn": 142.0,
-      "long_burn_sustained": 142.0,
-      "long_burn_clean_prior": 11.83,
-      "long_burn_used": 142.0,
+      "short_burn": 141.99999999999986,
+      "long_burn_sustained": 141.99999999999986,
+      "long_burn_clean_prior": 11.833333333333321,
+      "long_burn_used": 141.99999999999986,
       "assumption": "sustained",
-      "single_window_burn": 142.0,
+      "single_window_burn": 141.99999999999986,
       "tiers": [
         {
           "tier": 1,
@@ -84,7 +84,7 @@
         }
       ]
     },
-    "metric_path_error_rate": null,
+    "metric_path_error_rate": 0.142,
     "path_mismatch_warning": null,
     "canary_health": null,
     "shed_rate": null,
