@@ -9,6 +9,11 @@
 
 **How to use the prompts:** paste each one into Claude Code in your repo root. Don't move to the next prompt until its VERIFY section passes. Commit after each green test.
 
+**Your Git job every phase** (details in PLAN.md §2):
+- **Start:** pull `main`, create a branch (§2.2).
+- **During:** commit and push your branch; push `[CONTRACT]` / `[SAMPLES]` straight to `main` and tell B (§2.4); check every hour whether `main` moved (§2.6).
+- **Checkpoint:** rebase on `main`, open your PR, review B's PR, merge A's PR then B's, pull `main`, run the TRACKER checklist, tag `cp-N` (§2.3).
+
 ---
 
 ## P0 · Setup (22:45–23:15) → CP0
@@ -52,8 +57,14 @@ Branch: `a/p1-observe`
 
 **Tasks**
 - [ ] Prompt A1
-- [ ] Export `api/samples/incident_A.json` and `incident_B.json` for Person B (IncidentDetail shape; other sections `null`)
-- [ ] Commit, push, merge at CP1
+- [ ] Export `api/samples/incident_A.json` and `incident_B.json` for Person B (IncidentDetail shape; other sections `null`). Commit them on your branch first, then copy them onto `main`:
+  ```bash
+  git stash && git checkout main && git pull origin main
+  git checkout a/p1-observe -- api/samples/ && git commit -m "[SAMPLES] incident_A/B observe" && git push origin main
+  git checkout a/p1-observe && git stash pop && git pull --rebase origin main
+  ```
+  Then tell B: "pushed [SAMPLES]".
+- [ ] At CP1: PR → merge both PRs → checklist → tag (PLAN.md §2.3)
 
 ### Prompt A1: Observe engine
 ```markdown
@@ -128,7 +139,7 @@ VERIFY api/tests/test_attribution.py:
 Show pytest output. Diagnose before fixing any failure.
 ```
 
-**Your CP2 self-check:** tests green · samples updated · tell B the sample files are ready.
+**Your CP2 self-check:** tests green · samples pushed to `main` as `[SAMPLES]` (same commands as P1) · tell B "pushed [SAMPLES]".
 
 ---
 

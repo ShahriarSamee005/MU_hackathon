@@ -66,28 +66,117 @@ git push -u origin a/p1-observe       # push often: it's your backup
 **Commit message format:** `[P<phase>][A|B] <area>: <what changed>`. Examples:
 `[P2][B] guardrails: output layer rejects unknown evidence IDs` · `[P3][A] safety: self_heal_owner guard + test G`.
 
-### 2.3 At every checkpoint (15 minutes before the phase ends)
-1. **Both:** stop new features. Run your own checks (see your plan). Commit and push your branch.
-2. **Person B:** message A: "b/p1-ui-shell pushed, checks pass."
-3. **Person A (integrator) merges:**
+### 2.3 At every checkpoint (15 minutes before the phase ends): pull requests
+
+Both people's work reaches `main` **only through a pull request (PR)**. This gives a clean, reviewable history that judges can read.
+
+1. **Both:** stop new features. Pull the latest `main` into your branch (§2.6, step 3), run your own checks, push.
+2. **Both:** open a PR from your branch into `main`:
    ```bash
-   git checkout main && git pull
-   git merge --no-ff a/p1-observe -m "Merge P1 A: observe"
-   git fetch origin && git merge --no-ff origin/b/p1-ui-shell -m "Merge P1 B: ui shell"
+   gh pr create --base main --head b/p1-ui-shell \
+     --title "[P1][B] UI shell on mock data" \
+     --body "Checks: npm run build ✔, A/B mocks render ✔. Notes: <anything A must know>"
+   ```
+   (No `gh`? Use GitHub → "Compare & pull request".)
+3. **Person A (integrator)** reviews both PRs for 2–3 minutes: right files only (RULES.md §4), no `.env`, no hard-coded IDs. Then merges **A's PR first, then B's**:
+   ```bash
+   gh pr merge <A-pr-number> --merge --delete-branch
+   gh pr merge <B-pr-number> --merge --delete-branch
+   ```
+   If B's PR conflicts after A's merge: **B** resolves it on B's branch (§2.6, step 3), pushes, and A merges.
+4. **Both:** pull `main` and run the **checkpoint checklist** in TRACKER.md on `main`:
+   ```bash
+   git checkout main && git pull origin main
    (cd api && pytest -q) && (cd web && npm run build)
    ```
-4. **Both:** run the **checkpoint checklist** in TRACKER.md together on `main`. Tick it.
-5. **Person A:** `git push origin main && git tag cp-1 && git push origin cp-1`
-6. **Both:** `git checkout main && git pull`, then start the next phase branch.
+5. **Checklist fails?** Fix on a `fix/cp<N>-<topic>` branch, then PR and merge. You get 20 minutes, then cut (§3).
+6. **Person A tags:** `git tag cp-1 && git push origin cp-1`
+7. **Both:** start the next phase branch from the fresh `main` (§2.2).
 
-**Only Person A pushes to `main`.** Exception: if A is stuck for more than 15 minutes, B may merge using the same steps and tell A.
+**Only Person A merges PRs into `main`.** Exception: if A is stuck for more than 15 minutes, B may merge and tell A. **Nobody pushes directly to `main`**, except the P0 docs push and `[CONTRACT]` / `[SAMPLES]` commits (§2.4).
 
 ### 2.4 Conflicts and contract changes
 - **File ownership prevents most conflicts** (RULES.md §4). Don't edit files you don't own.
-- **Contract change** (SCHEMA.md, `domain/models.py`, `config/*.yaml`): agree in chat, then **Person A** commits it on `main` as `[CONTRACT] <change>`, pushes, and B pulls and rebases: `git pull --rebase origin main`.
+- **Contract change** (SCHEMA.md, `domain/models.py`, `config/*.yaml`): agree in chat, then **Person A** commits it directly on `main` as `[CONTRACT] <change>` and pushes. Both pull it into their branch right away (§2.6, step 2).
+- **Samples for B mid-phase** (`api/samples/*.json`): **Person A** commits them directly on `main` as `[SAMPLES] <what>` and pushes. B pulls them the same way, so B never needs A's unfinished branch.
 - **Merge conflict:** SCHEMA.md is the source of truth. Resolve together, never alone.
 
-### 2.5 Final freeze (P5)
+### 2.5 Messages (so nobody pulls at the wrong time)
+
+| Who | When | Message (team chat) | Other person does |
+|---|---|---|---|
+| A | After a `[CONTRACT]` push | "pushed [CONTRACT]: <what changed>" | Pull now (§2.6, step 2) |
+| A | After a `[SAMPLES]` push | "pushed [SAMPLES]: <files>" | Pull now, switch mocks to samples |
+| Both | PR opened | "PR #<n> open, checks ✔" | A reviews |
+| A | PRs merged | "main updated, cp-N checklist now" | Pull `main`, run the checklist together |
+| A | Tag pushed | "cp-N tagged, start P<N+1>" | Branch from fresh `main` |
+| Anyone | Stuck 20 min | "stuck on <x>, need 5 min" | Help, or agree to cut |
+
+### 2.6 Pull system: when and how to pull
+
+**Golden rules**
+- On **your own branch**, always pull with **rebase**: `git pull --rebase origin main`. This keeps history straight.
+- **Commit or stash first.** Never pull with uncommitted work.
+- **Never rebase or force-push `main`.** After rebasing your own already-pushed branch, push with `git push --force-with-lease` (your branch only).
+- Never commit the other person's files that you pulled in.
+
+**1. At phase start (both)**
+```bash
+git checkout main && git pull origin main
+git checkout -b a/p2-attribution        # or b/p2-ai-guardrails
+```
+
+**2. When the other person says "pushed [CONTRACT]" or "pushed [SAMPLES]" (both, right away)**
+```bash
+git add -A && git commit -m "[P2][B] wip: <what>"    # or: git stash
+git pull --rebase origin main
+git push --force-with-lease                           # only if your branch was already pushed
+# if you stashed: git stash pop
+```
+
+**3. Before opening your checkpoint PR (both)**
+```bash
+git fetch origin
+git log --oneline HEAD..origin/main     # shows what main has that you don't
+git pull --rebase origin main           # bring it in, resolve conflicts, rerun your checks
+git push --force-with-lease
+```
+
+**4. Every hour: check whether `main` moved (both, 10 seconds)**
+```bash
+git fetch origin && git log --oneline HEAD..origin/main
+```
+Empty output: nothing to do. Otherwise: do step 2.
+
+**5. To try the other person's unfinished work without merging (optional)**
+```bash
+git fetch origin
+git switch -c try/integration origin/main
+git merge --no-edit origin/a/p3-decide-api origin/b/p3-ui-wiring
+# test it, then throw it away:
+git switch - && git branch -D try/integration
+```
+
+**6. After every pull, check what changed and react**
+
+| Changed file | Do this |
+|---|---|
+| `api/requirements.txt` | `cd api && pip install -r requirements.txt` |
+| `web/package.json` | `cd web && npm install` |
+| `api/config/*.yaml` | Restart the API |
+| `docs/SCHEMA.md` / `domain/models.py` | Re-read the change; update your code to match |
+| DB tables in SCHEMA §3 | Dev only: delete `api/data/sardar.db`, restart |
+
+Quick check: `git diff --stat ORIG_HEAD HEAD` after a pull lists the changed files.
+
+**7. If a pull hits a conflict**
+- `git status` shows the conflicted files.
+- **During a rebase, "ours" and "theirs" are swapped.** Don't use `--ours` / `--theirs` blindly. Open the file and edit by hand.
+- Your file: keep your version and add the incoming contract change. Their file: take their version exactly.
+- `git add <file> && git rebase --continue`
+- Confused? `git rebase --abort` puts you back where you were. Then call your teammate.
+
+### 2.7 Final freeze (P5)
 ```bash
 # Person A
 git checkout main && git pull && (cd api && pytest -q) && (cd web && npm run build)

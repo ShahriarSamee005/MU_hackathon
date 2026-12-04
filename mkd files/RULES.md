@@ -66,10 +66,12 @@
    - **A:** `api/app/domain/**`, `ports.py`, `config.py`, `main.py`, adapters (fixture_telemetry, advanced_fixture, sqlite_store, sim_cluster, fixture_clock), `agent/loop.py`, `agent/tools.py`, `api/app/api/**`, `slo.yaml`, A's tests, `README.md`, `docker-compose.yml`
    - **B:** `web/**`, `*_reasoning.py`, `agent/guardrails.py`, `agent.yaml`, `test_guardrails.py`, `docs/DEMO_SCRIPT.md`
    - **Shared, contract-change only:** `docs/SCHEMA.md`, `domain/models.py`
-2. Branches: `a/p<N>-<topic>`, `b/p<N>-<topic>`. **Only A pushes to `main`** (B only if A is stuck for more than 15 minutes).
+2. Branches: `a/p<N>-<topic>`, `b/p<N>-<topic>`. Work reaches `main` **only through PRs merged by A** (B only if A is stuck for more than 15 minutes). The only direct pushes to `main` are A's `[CONTRACT]` and `[SAMPLES]` commits.
 3. Commit after every green test or every 30–45 minutes: `[P<N>][A|B] <area>: <change>`. Push your branch every commit.
-4. Contract change: agree in chat, then A commits `[CONTRACT] ...` on `main`, and B runs `git pull --rebase origin main`.
-5. Checkpoint = merge both branches, run the TRACKER checklist on `main`, tag `cp-N`.
+4. **Pull with rebase** on your own branch: `git pull --rebase origin main`. Commit or stash first. Never rebase or force-push `main`. Use `--force-with-lease` only on your own branch.
+5. Pull **right away** when your teammate says "pushed [CONTRACT]" or "pushed [SAMPLES]", and **before every PR**. Check whether `main` moved every hour.
+6. Contract change: agree in chat, then A commits `[CONTRACT] ...` on `main` and tells B.
+7. Checkpoint = both rebase and open PRs → A merges A's PR then B's → both pull `main` → TRACKER checklist → tag `cp-N`.
 
 ---
 

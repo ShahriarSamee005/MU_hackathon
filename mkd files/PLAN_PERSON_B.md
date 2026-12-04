@@ -8,6 +8,12 @@
 
 **How to use the prompts:** paste each one into Claude Code in your repo root. Don't move to the next prompt until its VERIFY section passes. Commit after each green step.
 
+**Your Git job every phase** (details in PLAN.md §2):
+- **Start:** pull `main`, create a branch (§2.2).
+- **During:** commit and push your branch. When A says "pushed [CONTRACT]" or "pushed [SAMPLES]", pull right away with `git pull --rebase origin main` (§2.6, step 2). Check every hour whether `main` moved.
+- **Checkpoint:** `git pull --rebase origin main`, rerun your checks, push with `--force-with-lease`, open your PR with `gh pr create` and tell A. If it conflicts after A's merge, you fix it on your branch (§2.3).
+- **After the merge:** `git checkout main && git pull origin main`, then tick the TRACKER checklist with A.
+
 ---
 
 ## P0 · Setup (22:45–23:15) → CP0
@@ -37,7 +43,7 @@ VERIFY: `cd web && npm run build` passes; `npm run dev` shows the three pages wi
 
 ## P1 · UI shell on mock data (23:15–01:15) → CP1
 
-Branch: `b/p1-ui-shell`. Use mock JSON until A's samples land, then switch to `api/samples/*.json`.
+Branch: `b/p1-ui-shell`. Use mock JSON until A says "pushed [SAMPLES]". Then run `git pull --rebase origin main` and switch to `api/samples/*.json`.
 
 ### Prompt B1: Command Center + Observe/Attribute sections
 ```markdown
