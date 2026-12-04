@@ -228,7 +228,9 @@ From statement Section 9:
 `incident_detected, indicator_computed, cause_attributed, cause_declined, severity_changed, plan_proposed, approval_requested, action_executed, action_replayed, action_refused, recovery_verified, incident_resolved, incident_escalated`
 
 Sardar additions:
-`no_page_recorded, guardrail_rejected, injection_flagged, ai_unavailable, ai_analysis_recorded, correction_recorded, autonomy_changed, kill_switch_changed, closure_refused, verification_failed, incident_reopened`
+`no_page_recorded, guardrail_rejected, injection_flagged, ai_unavailable, ai_analysis_recorded, correction_recorded, autonomy_changed, kill_switch_changed, closure_refused, verification_failed, incident_reopened, approval_recorded`
+
+`approval_recorded` (added P3): a human's decision on a plan or a single action: `approve`, `reject` or `escalate`. Written by `POST /incidents/{id}/approvals`; the note holds the decision and the rationale, `after` holds `{decision, role, action_id}`. The approvals table keeps the row; this event puts the decision in the history, so it shows what a human confirmed.
 
 ---
 
@@ -296,6 +298,7 @@ Body is always: `{"error": "<CODE>", "message": "<human readable>", "detail": {.
 | Invalid transition | 409 | `INVALID_TRANSITION` | current status, attempted |
 | Recent human change | 409 | `RECENT_HUMAN_CHANGE` | author, changed_at, age_minutes, state left in |
 | Self-heal owner conflict | 409 | `CONTROLLER_CONFLICT` | controller, path |
+| Another blocking guard refused (e.g. `target_value_sanity`) | 409 | `GUARD_REFUSED` | guard, reason detail (e.g. field, to_value) |
 | Close without verification | 409 | `NO_VERIFICATION` | — |
 | Replay of applied action | **200** | — | original `ActionRecord` + `"replayed": true` |
 | AI or telemetry unavailable | 503 | `SOURCE_UNAVAILABLE` | which source; input preserved |
