@@ -1,0 +1,126 @@
+{
+  "id": "INC-0002",
+  "scenario_id": "B",
+  "reading": "corrected",
+  "status": "NO_PAGE",
+  "severity": null,
+  "severity_reason": null,
+  "autonomy_level": "L1",
+  "manual_review": false,
+  "decision_time": "2026-12-03T02:05:00+06:00",
+  "observe": {
+    "raw_total": 30000,
+    "raw_errors": 4260,
+    "raw_error_rate": 0.142,
+    "exclusions": [
+      {
+        "rule_id": "canary-route",
+        "enabled": true,
+        "removed": 4242,
+        "sli_without_rule": 0.858,
+        "explain": "removed 4,242 requests: canary-route (is_canary = true)"
+      },
+      {
+        "rule_id": "mesh-local-rate-limit",
+        "enabled": true,
+        "removed": 0,
+        "sli_without_rule": 0.9993011879804332,
+        "explain": "removed 0 requests: mesh-local-rate-limit (mesh_rejected = true)"
+      },
+      {
+        "rule_id": "retried-attempt",
+        "enabled": true,
+        "removed": 0,
+        "sli_without_rule": 0.9993011879804332,
+        "explain": "removed 0 requests: retried-attempt (attempt_number > 1)"
+      }
+    ],
+    "user_visible_total": 25758,
+    "user_visible_errors": 18,
+    "user_visible_error_rate": 0.0006988120195667365,
+    "sli": 0.9993011879804332,
+    "objective": 0.999,
+    "budget_total": 259200.00000000023,
+    "budget_consumed": 18,
+    "budget_consumed_pct": 0.006944444444444438,
+    "budget_remaining_pct": 99.99305555555556,
+    "burn": {
+      "short_window": "5m",
+      "long_window": "1h",
+      "short_burn": 0.6988120195667359,
+      "long_burn_sustained": 0.6988120195667359,
+      "long_burn_clean_prior": 0.058234334963894664,
+      "long_burn_used": 0.6988120195667359,
+      "assumption": "sustained",
+      "single_window_burn": 0.6988120195667359,
+      "tiers": [
+        {
+          "tier": 1,
+          "factor": 14.4,
+          "long": "1h",
+          "short": "5m",
+          "fires": false
+        },
+        {
+          "tier": 2,
+          "factor": 6.0,
+          "long": "6h",
+          "short": "30m",
+          "fires": false
+        },
+        {
+          "tier": 3,
+          "factor": 3.0,
+          "long": "1d",
+          "short": "2h",
+          "fires": false
+        },
+        {
+          "tier": 4,
+          "factor": 1.0,
+          "long": "3d",
+          "short": "6h",
+          "fires": false
+        }
+      ]
+    },
+    "metric_path_error_rate": 0.0006988120195667365,
+    "path_mismatch_warning": null,
+    "canary_health": 1.0,
+    "shed_rate": null,
+    "retry": null,
+    "is_burning": false
+  },
+  "attribution": null,
+  "impact": null,
+  "ai": null,
+  "injections": [],
+  "plan": null,
+  "actions": [],
+  "verification": null,
+  "budget": {
+    "consumed": 18,
+    "consumed_pct": 0.01,
+    "remaining_pct": 99.99
+  },
+  "history": [
+    {
+      "event_type": "incident_detected",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "scenario B replayed (corrected reading)"
+    },
+    {
+      "event_type": "indicator_computed",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "user-visible 18/25,758 = 0.07%, burn 0.7x (sustained)"
+    },
+    {
+      "event_type": "no_page_recorded",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "user-visible SLO not burning on any tier"
+    }
+  ]
+}
