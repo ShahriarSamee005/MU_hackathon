@@ -1,7 +1,54 @@
+# ── Secrets (RULES.md, TECHSPEC.md §16) ─────────────────────
+# Only .env.example (placeholders) is committed.
 .env
-api/data/*.db
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ── Python / API (api/) ─────────────────────────────────────
 api/.venv/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# SQLite database (DATABASE_PATH=api/data/sardar.db)
+api/data/*.db
+api/data/*.db-journal
+api/data/*.db-wal
+api/data/*.db-shm
+
+# ── Fixtures ────────────────────────────────────────────────
+# Reseeded fixtures from tools/make_fixtures.py (organiser fixtures/ stay committed)
+fixtures-seed-*/
+
+# ── Web (web/) ──────────────────────────────────────────────
 web/node_modules/
 web/.next/
-__pycache__/
-fixtures-seed-*/
+web/out/
+web/build/
+web/coverage/
+web/.vercel/
+*.tsbuildinfo
+web/next-env.d.ts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# ── Editors / OS / local tooling ────────────────────────────
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.claude/settings.local.json
