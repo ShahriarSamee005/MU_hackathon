@@ -1,6 +1,9 @@
-fastapi
-uvicorn
-pydantic
-pyyaml
-httpx
-pytest
+fastapi==0.165.1
+uvicorn==0.55.0
+pydantic==2.14.4
+pyyaml==6.0.4
+httpx==0.29.0
+pytest==9.2.0
+# fastapi dependency, pinned: opentelemetry-api 1.46.0 changed _logs.get_logger and every request to
+# fastapi 0.165.1 fails with a 500 (TypeError in fastapi/telemetry/_asgi.py). Remove the pin once fixed.
+opentelemetry-api==1.45.3
