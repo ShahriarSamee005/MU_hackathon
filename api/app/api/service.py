@@ -13,6 +13,8 @@ Clocks: decisions use the scenario clock (FixtureClock: decision time). Event ti
 from __future__ import annotations
 
 import dataclasses
+import subprocess
+import sys
 import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -42,6 +44,13 @@ CLOSER_ROLES = {"sre", "platform"}
 ATTRIBUTION_ROLES = {"sre", "platform", "service_owner"}
 SEVERITY_ROLES = {"sre", "platform", "manager"}
 AUTOMATIC_ACTORS = ("pipeline", "agent", "auto")
+REPO_ROOT = Path(__file__).resolve().parents[3]
+# Demo runs: a button label that replays a fixture scenario with a different reasoning adapter. This is UI routing,
+# not decision logic: nothing downstream knows the label. R = scenario A with the fault adapter (TECHSPEC §12.4).
+DEMO_RUNS: dict[str, dict[str, str]] = {
+    "R": {"scenario": "A", "reasoning_adapter": "fault",
+          "title": "Faulty model: scenario A with the fault adapter (every output must meet its named guardrail)"},
+}
 OPEN_STATUSES = {"DETECTED", "ATTRIBUTING", "ATTRIBUTED", "NEEDS_REVIEW", "PLANNING", "AWAITING_APPROVAL",
                  "EXECUTING", "VERIFYING", "ESCALATED"}
 
@@ -57,6 +66,8 @@ class IncidentService:
         self.cfg = cfg
         self.store = store
         self.fixtures_dir = Path(fixtures_dir)
+        self.fixtures_seed: Optional[int] = None
+        self.reseed_root = REPO_ROOT                # where fixtures-seed-<N>/ folders are written (gitignored)
         self.audit_clock = audit_clock
         self.kill_switch = cfg.agent.autonomy.kill_switch
         self._cache = FileCache()
@@ -72,11 +83,12 @@ class IncidentService:
         s = self.cfg.slo.safety
         return SafetySettings(s.human_change_hold_minutes, s.emergency_pattern)
 
-    def telemetry(self, reading: str) -> FixtureTelemetry:
-        return FixtureTelemetry(self.fixtures_dir, reading, self.cfg.slo.safety.bot_authors_pattern, cache=self._cache)
+    def telemetry(self, reading: str, fixtures_dir: Optional[Path] = None) -> FixtureTelemetry:
+        return FixtureTelemetry(fixtures_dir or self.fixtures_dir, reading, self.cfg.slo.safety.bot_authors_pattern,
+                                cache=self._cache)
 
-    def advanced(self) -> AdvancedFixture:
-        return AdvancedFixture(self.fixtures_dir, rps=self.cfg.slo.rps,
+    def advanced(self, fixtures_dir: Optional[Path] = None) -> AdvancedFixture:
+        return AdvancedFixture(fixtures_dir or self.fixtures_dir, rps=self.cfg.slo.rps,
                                emergency_pattern=self.cfg.slo.safety.emergency_pattern,
                                bot_authors_pattern=self.cfg.slo.safety.bot_authors_pattern, cache=self._cache)
 
@@ -95,13 +107,13 @@ class IncidentService:
         adapter = getattr(r, "adapter", None) or self.cfg.agent.reasoning.adapter
         return {"adapter": str(adapter), "available": bool(available)}
 
-    def load_scenario(self, scenario_id: str, reading: str) -> ScenarioData:
+    def load_scenario(self, scenario_id: str, reading: str, fixtures_dir: Optional[Path] = None) -> ScenarioData:
         try:
-            return self.telemetry(reading).load(scenario_id)
+            return self.telemetry(reading, fixtures_dir).load(scenario_id)
         except ScenarioNotFound:
             pass
         try:
-            return self.advanced().load(scenario_id)
+            return self.advanced(fixtures_dir).load(scenario_id)
         except ScenarioNotFound:
             raise not_found("scenario", scenario_id, reading=reading)
         except TelemetryUnavailable as exc:
@@ -113,6 +125,8 @@ class IncidentService:
                for s in self.telemetry(self.cfg.slo.reading).scenarios()]
         out += [{"id": s.id, "title": s.title, "reading_available": list(s.reading_available)}
                 for s in self.advanced().scenarios() if (self.fixtures_dir / "advanced" / f"scenario-{s.id}.json").exists()]
+        out += [{"id": k, "title": v["title"], "reading_available": ["original", "corrected"]}
+                for k, v in DEMO_RUNS.items()]
         return out
 
     # ── incident plumbing ─────────────────────────────────────
@@ -123,7 +137,11 @@ class IncidentService:
         return row
 
     def data_for(self, row: IncidentRow) -> ScenarioData:
-        return self.load_scenario(row.scenario_id, row.reading)
+        """The incident's own data: the scenario it replayed, from the fixtures folder it was run against (a later
+        reseed never changes an existing incident's evidence)."""
+        source = row.snapshot.get("source_scenario") or row.scenario_id
+        folder = row.snapshot.get("fixtures_dir")
+        return self.load_scenario(source, row.reading, Path(folder) if folder else None)
 
     def event(self, row: IncidentRow, event_type: str, actor: str, note: Optional[str] = None, *,
               entity_id: Optional[str] = None, before: Any = None, after: Any = None) -> None:
@@ -150,15 +168,19 @@ class IncidentService:
             raise ApiError(503, "SOURCE_UNAVAILABLE", "the state store is unreachable; execution is refused "
                            "(fail closed)", {"source": "database"})
 
-    def create_incident(self, scenario_id: str, reading: str, data: ScenarioData) -> IncidentRow:
+    def create_incident(self, scenario_id: str, reading: str, data: ScenarioData,
+                        source_scenario: Optional[str] = None, note: str = "") -> IncidentRow:
         with self._create_lock:
             now = self.audit_clock()
             row = IncidentRow(id=self.store.next_incident_id(), scenario_id=scenario_id, reading=reading,
                               status="DETECTED", created_at=now, updated_at=now,
-                              snapshot={"decision_time": data.decision_time.isoformat()},
+                              snapshot={"decision_time": data.decision_time.isoformat(),
+                                        "fixtures_dir": str(self.fixtures_dir), "fixtures_seed": self.fixtures_seed,
+                                        **({"source_scenario": source_scenario} if source_scenario else {})},
                               autonomy_level="L0" if self.kill_switch else self.cfg.agent.autonomy.default)
             self.store.create_incident(row)
-        self.event(row, "incident_detected", "pipeline", f"scenario {scenario_id} replayed ({data.reading} reading)")
+        self.event(row, "incident_detected", "pipeline", f"scenario {scenario_id} replayed ({data.reading} reading)"
+                   + (f"; {note}" if note else ""))
         return row
 
     # ── plan + safety ─────────────────────────────────────────
@@ -641,8 +663,11 @@ class IncidentService:
         return {"config": self.config_view(), "recompute": summary}
 
     def config_view(self) -> dict[str, Any]:
+        folder = self.fixtures_dir
+        shown = str(folder.relative_to(REPO_ROOT)) if folder.is_relative_to(REPO_ROOT) else str(folder)
         return {"slo": dataclasses.asdict(self.cfg.slo),
-                "agent": {**dataclasses.asdict(self.cfg.agent), "kill_switch": self.kill_switch}}
+                "agent": {**dataclasses.asdict(self.cfg.agent), "kill_switch": self.kill_switch},
+                "fixtures": {"dir": shown, "seed": self.fixtures_seed}}
 
     def evidence(self, incident_id: str, evidence_id: str) -> dict[str, Any]:
         data = self.data_for(self.incident(incident_id))
@@ -707,12 +732,44 @@ class IncidentService:
         }
 
     # ── pipeline entry (the agent loop does the work) ─────────
-    def start_run(self, scenario_id: str, reading: Optional[str]) -> tuple[IncidentRow, ScenarioData]:
+    def start_run(self, scenario_id: str, reading: Optional[str]) -> tuple[IncidentRow, ScenarioData, Any]:
+        """Create the incident; returns (row, data, reasoning) where reasoning is a per-run adapter or None."""
         reading = reading or self.cfg.slo.reading
         if reading not in ("original", "corrected"):
             raise validation(["reading"], "reading must be original or corrected")
-        data = self.load_scenario(scenario_id, reading)
-        return self.create_incident(scenario_id, reading, data), data
+        demo = DEMO_RUNS.get(scenario_id)
+        if demo is None:
+            data = self.load_scenario(scenario_id, reading)
+            return self.create_incident(scenario_id, reading, data), data, None
+        data = self.load_scenario(demo["scenario"], reading)
+        from app.adapters.reasoning_factory import make_reasoning
+        agent = dataclasses.replace(self.cfg.agent, reasoning=dataclasses.replace(self.cfg.agent.reasoning,
+                                                                                  adapter=demo["reasoning_adapter"]))
+        reasoning = make_reasoning(agent)                      # a fresh adapter per run: the replay starts at F1
+        row = self.create_incident(scenario_id, reading, data, source_scenario=demo["scenario"],
+                                   note=f"replays {demo['scenario']} with the {demo['reasoning_adapter']} reasoning "
+                                        "adapter")
+        return row, data, reasoning
+
+    def reseed(self, seed: int) -> dict[str, Any]:
+        """Regenerate the fixtures with another seed (judges do this) and point new runs at them. Existing incidents
+        keep the folder they were run against."""
+        if not isinstance(seed, int) or isinstance(seed, bool) or not 0 <= seed < 2 ** 31:
+            raise validation(["seed"], "seed must be an integer between 0 and 2147483647")
+        tool = REPO_ROOT / "tools" / "make_fixtures.py"
+        if not tool.is_file():
+            raise ApiError(503, "SOURCE_UNAVAILABLE", "tools/make_fixtures.py is missing", {"source": "fixtures"})
+        out = Path(self.reseed_root) / f"fixtures-seed-{seed}"
+        if not (out / "index.json").is_file():
+            done = subprocess.run([sys.executable, str(tool), "--seed", str(seed), "--out", str(out)],
+                                  capture_output=True, text=True, timeout=600)
+            if done.returncode != 0:
+                raise ApiError(503, "SOURCE_UNAVAILABLE", "fixture generation failed",
+                               {"source": "fixtures", "stderr": done.stderr[-500:]})
+        self.fixtures_dir, self.fixtures_seed = out, seed
+        self._cache = FileCache()
+        shown = str(out.relative_to(REPO_ROOT)) if out.is_relative_to(REPO_ROOT) else str(out)
+        return {"fixtures_dir": shown, "seed": seed}
 
     def record_observe(self, row: IncidentRow, observe: ObserveResult) -> None:
         row.snapshot["observe"] = observe.model_dump(mode="json")

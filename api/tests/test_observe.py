@@ -197,10 +197,13 @@ def test_window_parsing():
         window_seconds("an hour")
 
 
-def test_no_requests_does_not_crash(cfg, settings):
+def test_no_requests_and_no_counters_does_not_crash(cfg, settings):
+    """A source with neither request rows nor mesh request counters: nothing to measure, and it says so.
+    (Advanced files with counters are measured from the counters: see test_showpieces.py.)"""
     from app.adapters.advanced_fixture import AdvancedFixture
     q = AdvancedFixture(FIXTURES, rps=cfg.slo.rps).load("Q")
-    r = recompute(q, settings)
+    empty = q.model_copy(update={"metrics": [m for m in q.metrics if m.name != "istio_requests_total"]})
+    r = recompute(empty, settings)
     assert r.user_visible_total == 0 and not r.is_burning and "no request observations" in r.path_mismatch_warning
 
 

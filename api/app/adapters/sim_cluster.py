@@ -125,11 +125,42 @@ class SimCluster:
         return False
 
     def _post_state(self) -> ScenarioData:
+        down = self._down()
+        mech = MECHANISMS.get(self.attribution.mechanism or "")
+        fixed = not down and self.cause_removed() and mech is not None and mech.role == "cause"
+        if not self.data.requests:                                  # counters only (advanced files)
+            return self.data.model_copy(update={"metrics": self._post_counters(down, fixed)})
         reqs = self.data.requests
-        if self._down():
+        if down:
             reqs = [r if r.outcome == "error" else r.model_copy(update={"outcome": "error"}) for r in reqs]
-        elif self.cause_removed():
-            mech = MECHANISMS.get(self.attribution.mechanism or "")
-            if mech is not None and mech.role == "cause":
-                reqs = [r.model_copy(update={"outcome": "success"}) if r.outcome == "error" else r for r in reqs]
+        elif fixed:
+            reqs = [r.model_copy(update={"outcome": "success"}) if r.outcome == "error" else r for r in reqs]
         return self.data.model_copy(update={"requests": reqs})
+
+    def _post_counters(self, down: bool, fixed: bool):
+        """Same rule on mesh request counters: the failed upstream calls stop (fixed) or every request fails (down)."""
+        from app.domain.slo import MESH_COUNTER
+        metrics = list(self.data.metrics)
+        if not (down or fixed):
+            return metrics
+        out, moved = [], 0.0
+        for m in metrics:
+            if m.name != MESH_COUNTER or "pod" in m.labels or "route" in m.labels:
+                out.append(m)
+                continue
+            code = str(m.labels.get("response_code", ""))
+            reporter = m.labels.get("reporter")
+            if fixed and reporter in ("source", "waypoint") and code.startswith("5"):
+                moved += m.value
+                out.append(m.model_copy(update={"value": 0.0}))
+            elif down and reporter == "destination" and code.startswith("2"):
+                moved += m.value
+                out.append(m.model_copy(update={"value": 0.0}))
+            else:
+                out.append(m)
+        target = next((i for i, m in enumerate(out) if m.name == MESH_COUNTER and m.labels.get("reporter") ==
+                       "destination" and str(m.labels.get("response_code", "")).startswith("5" if down else "2")
+                       and "pod" not in m.labels and "route" not in m.labels), None)
+        if target is not None:
+            out[target] = out[target].model_copy(update={"value": out[target].value + moved})
+        return out
