@@ -1,5 +1,5 @@
 // Error budget strip (DESIGN.md §4.1): remaining per service + which incidents consumed it.
-import { pctNum } from "@/lib/format";
+import { budgetPct, pctNum } from "@/lib/format";
 import type { IncidentSummary } from "@/lib/types";
 
 export default function BudgetStrip({ incidents }: { incidents: IncidentSummary[] | undefined }) {
@@ -33,7 +33,7 @@ export default function BudgetStrip({ incidents }: { incidents: IncidentSummary[
               consumed by:{" "}
               {list.map((i) => (
                 <span key={i.id} className="mr-2 font-mono text-text">
-                  {i.id} {pctNum(i.budget_consumed_pct ?? 0, (i.budget_consumed_pct ?? 0) < 0.1 ? 4 : 2)}
+                  {i.id} {budgetPct(i.budget_consumed_pct ?? 0)}
                 </span>
               ))}
             </span>

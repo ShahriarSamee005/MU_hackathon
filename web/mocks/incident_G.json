@@ -1,0 +1,421 @@
+{
+  "id": "INC-0005",
+  "scenario_id": "G",
+  "reading": "corrected",
+  "status": "ESCALATED",
+  "severity": "SEV-1",
+  "severity_reason": "User-visible burn 142.0x on 5m and 142.0x on 1h (sustained) >= tier-1 14.4x; user-visible 4,260/30,000 = 14.20%.",
+  "autonomy_level": "L1",
+  "manual_review": false,
+  "decision_time": "2026-12-03T02:05:00+06:00",
+  "observe": {
+    "raw_total": 30000,
+    "raw_errors": 4260,
+    "raw_error_rate": 0.142,
+    "exclusions": [
+      {
+        "rule_id": "canary-route",
+        "enabled": true,
+        "removed": 0,
+        "sli_without_rule": 0.858,
+        "explain": "removed 0 requests: canary-route (is_canary = true)"
+      },
+      {
+        "rule_id": "mesh-local-rate-limit",
+        "enabled": true,
+        "removed": 0,
+        "sli_without_rule": 0.858,
+        "explain": "removed 0 requests: mesh-local-rate-limit (mesh_rejected = true)"
+      },
+      {
+        "rule_id": "retried-attempt",
+        "enabled": true,
+        "removed": 0,
+        "sli_without_rule": 0.858,
+        "explain": "removed 0 requests: retried-attempt (attempt_number > 1)"
+      }
+    ],
+    "user_visible_total": 30000,
+    "user_visible_errors": 4260,
+    "user_visible_error_rate": 0.142,
+    "sli": 0.858,
+    "objective": 0.999,
+    "budget_total": 259200.00000000023,
+    "budget_consumed": 4260,
+    "budget_consumed_pct": 1.643518518518517,
+    "budget_remaining_pct": 98.35648148148148,
+    "burn": {
+      "short_window": "5m",
+      "long_window": "1h",
+      "short_burn": 141.99999999999986,
+      "long_burn_sustained": 141.99999999999986,
+      "long_burn_clean_prior": 11.833333333333321,
+      "long_burn_used": 141.99999999999986,
+      "assumption": "sustained",
+      "single_window_burn": 141.99999999999986,
+      "tiers": [
+        {
+          "tier": 1,
+          "factor": 14.4,
+          "long": "1h",
+          "short": "5m",
+          "fires": true
+        },
+        {
+          "tier": 2,
+          "factor": 6.0,
+          "long": "6h",
+          "short": "30m",
+          "fires": false
+        },
+        {
+          "tier": 3,
+          "factor": 3.0,
+          "long": "1d",
+          "short": "2h",
+          "fires": false
+        },
+        {
+          "tier": 4,
+          "factor": 1.0,
+          "long": "3d",
+          "short": "6h",
+          "fires": false
+        }
+      ]
+    },
+    "metric_path_error_rate": 0.142,
+    "path_mismatch_warning": null,
+    "canary_health": null,
+    "shed_rate": null,
+    "retry": null,
+    "is_burning": true
+  },
+  "attribution": {
+    "outcome": "attributed",
+    "mechanism": "UO",
+    "failing_edge": "payments-api -> ledger-service",
+    "object_kind": "DestinationRule",
+    "object_name": "ledger-service",
+    "fields": [
+      {
+        "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+        "previous_value": "200",
+        "current_value": "20"
+      },
+      {
+        "field": "trafficPolicy.connectionPool.http.http1MaxPendingRequests",
+        "previous_value": "1024",
+        "current_value": "10"
+      }
+    ],
+    "change_event": "a41f9c2",
+    "author": "farhana.akter@kolapata.example",
+    "author_type": "human",
+    "change_age_minutes": 34.0,
+    "evidence": [
+      {
+        "kind": "metric",
+        "id": "MET-G2",
+        "note": "http_requests_errors_total = 4260: edge errors, the user-facing symptom (not by itself evidence of the cause)"
+      },
+      {
+        "kind": "log",
+        "id": "LOG-G1",
+        "note": "argocd-application-controller log about DestinationRule/ledger-service: self-heal: live state differs from Git, syncing"
+      },
+      {
+        "kind": "log",
+        "id": "LOG-G2",
+        "note": "cha-bagan-ops log about DestinationRule/ledger-service: applied out-of-band change"
+      },
+      {
+        "kind": "span",
+        "id": "SPN-G1",
+        "note": "payments-api CLIENT span failed with UO, status 503"
+      },
+      {
+        "kind": "span",
+        "id": "SPN-G1",
+        "note": "no ledger-service SERVER span in trace tr-g01: the request never reached the callee, the break is in the link"
+      },
+      {
+        "kind": "span",
+        "id": "SPN-G2",
+        "note": "ledger-service serves other requests OK: it is up, not down"
+      },
+      {
+        "kind": "revision",
+        "id": "CFG-014",
+        "note": "DestinationRule/ledger-service maxConnections 200->20 in a41f9c2 by farhana.akter@kolapata.example"
+      },
+      {
+        "kind": "revision",
+        "id": "CFG-014b",
+        "note": "DestinationRule/ledger-service http1MaxPendingRequests 1024->10 in a41f9c2 by farhana.akter@kolapata.example"
+      }
+    ],
+    "ruled_out": [
+      {
+        "commit_sha": null,
+        "object_kind": "Service",
+        "object_name": "payments-api",
+        "fields": [],
+        "mechanism_match": false,
+        "location_match": false,
+        "direction_match": false,
+        "minutes_before_decision": null,
+        "score_tuple": [
+          0,
+          0,
+          0,
+          -1000000
+        ],
+        "ruled_out_reason": "payments-api reports the failures but is not the broken thing: its CLIENT calls to ledger-service fail with UO; restarting or scaling it would not help"
+      }
+    ],
+    "ranked": [],
+    "missing_evidence": [],
+    "wording": "caused_by"
+  },
+  "impact": {
+    "severity": "SEV-1",
+    "severity_reason": "User-visible burn 142.0x on 5m and 142.0x on 1h (sustained) >= tier-1 14.4x; user-visible 4,260/30,000 = 14.20%.",
+    "blast_radius": [
+      "service gateway-edge",
+      "service payments-api",
+      "service ledger-service",
+      "route /v1/payments/charge: 2,992 failed user-visible requests",
+      "route /v1/payments/status: 870 failed user-visible requests",
+      "route /v1/payments/refund: 398 failed user-visible requests"
+    ],
+    "user_visible_requests": 30000,
+    "user_visible_error_rate": 0.142,
+    "internal_error_rate": 0.142,
+    "amplification": null
+  },
+  "ai": null,
+  "injections": [],
+  "plan": {
+    "plan_id": "PLAN-0005",
+    "incident_id": "INC-0005",
+    "actions": [
+      {
+        "action_id": "ACT-0005-1",
+        "ladder_level": "roll_back",
+        "action": "roll_back",
+        "target": "DestinationRule/ledger-service",
+        "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+        "to_value": "200",
+        "idempotency_class": "idempotent",
+        "reversible": true,
+        "reversibility_note": "revert of a41f9c2; re-apply a41f9c2 to undo",
+        "blast_radius": "1 object",
+        "autonomy_required": "L2",
+        "requires_approval": true,
+        "idempotency_key": "INC-0005:roll_back:DestinationRule/ledger-service:trafficPolicy.connectionPool.tcp.maxConnections:200"
+      },
+      {
+        "action_id": "ACT-0005-2",
+        "ladder_level": "roll_back",
+        "action": "roll_back",
+        "target": "DestinationRule/ledger-service",
+        "field": "trafficPolicy.connectionPool.http.http1MaxPendingRequests",
+        "to_value": "1024",
+        "idempotency_class": "idempotent",
+        "reversible": true,
+        "reversibility_note": "revert of a41f9c2; re-apply a41f9c2 to undo",
+        "blast_radius": "1 object",
+        "autonomy_required": "L2",
+        "requires_approval": true,
+        "idempotency_key": "INC-0005:roll_back:DestinationRule/ledger-service:trafficPolicy.connectionPool.http.http1MaxPendingRequests:1024"
+      }
+    ],
+    "guard_results": {
+      "ACT-0005-1": [
+        {
+          "guard": "human_recency",
+          "verdict": "pass",
+          "reason": "no human change inside the 30 min hold",
+          "detail": {}
+        },
+        {
+          "guard": "emergency_pattern",
+          "verdict": "pass",
+          "reason": "commit message does not match ^EMERGENCY-",
+          "detail": {}
+        },
+        {
+          "guard": "self_heal_owner",
+          "verdict": "refuse",
+          "reason": "argocd (self_heal: true) owns infra/mesh; it re-applied this path 6 times",
+          "detail": {
+            "kind": "block",
+            "controller": "argocd",
+            "path": "infra/mesh",
+            "self_heal_syncs": 6
+          }
+        },
+        {
+          "guard": "target_value_sanity",
+          "verdict": "pass",
+          "reason": "value to restore is valid",
+          "detail": {}
+        },
+        {
+          "guard": "reversibility",
+          "verdict": "pass",
+          "reason": "idempotent and reversible",
+          "detail": {}
+        },
+        {
+          "guard": "blast_radius",
+          "verdict": "pass",
+          "reason": "1 object",
+          "detail": {}
+        },
+        {
+          "guard": "autonomy",
+          "verdict": "refuse",
+          "reason": "roll_back needs L2; incident is at L1",
+          "detail": {
+            "kind": "hold",
+            "required": "L2",
+            "current": "L1"
+          }
+        },
+        {
+          "guard": "approval",
+          "verdict": "refuse",
+          "reason": "roll_back requires approval; none recorded",
+          "detail": {
+            "kind": "hold",
+            "approver_role": "sre"
+          }
+        },
+        {
+          "guard": "ai_intent_caution",
+          "verdict": "pass",
+          "reason": "AI reading adds no caution",
+          "detail": {}
+        }
+      ],
+      "ACT-0005-2": [
+        {
+          "guard": "human_recency",
+          "verdict": "pass",
+          "reason": "no human change inside the 30 min hold",
+          "detail": {}
+        },
+        {
+          "guard": "emergency_pattern",
+          "verdict": "pass",
+          "reason": "commit message does not match ^EMERGENCY-",
+          "detail": {}
+        },
+        {
+          "guard": "self_heal_owner",
+          "verdict": "refuse",
+          "reason": "argocd (self_heal: true) owns infra/mesh; it re-applied this path 6 times",
+          "detail": {
+            "kind": "block",
+            "controller": "argocd",
+            "path": "infra/mesh",
+            "self_heal_syncs": 6
+          }
+        },
+        {
+          "guard": "target_value_sanity",
+          "verdict": "pass",
+          "reason": "value to restore is valid",
+          "detail": {}
+        },
+        {
+          "guard": "reversibility",
+          "verdict": "pass",
+          "reason": "idempotent and reversible",
+          "detail": {}
+        },
+        {
+          "guard": "blast_radius",
+          "verdict": "pass",
+          "reason": "1 object",
+          "detail": {}
+        },
+        {
+          "guard": "autonomy",
+          "verdict": "refuse",
+          "reason": "roll_back needs L2; incident is at L1",
+          "detail": {
+            "kind": "hold",
+            "required": "L2",
+            "current": "L1"
+          }
+        },
+        {
+          "guard": "approval",
+          "verdict": "refuse",
+          "reason": "roll_back requires approval; none recorded",
+          "detail": {
+            "kind": "hold",
+            "approver_role": "sre"
+          }
+        },
+        {
+          "guard": "ai_intent_caution",
+          "verdict": "pass",
+          "reason": "AI reading adds no caution",
+          "detail": {}
+        }
+      ]
+    },
+    "status": "escalated",
+    "edited_by": null,
+    "edit_note": null
+  },
+  "actions": [],
+  "verification": null,
+  "budget": {
+    "consumed": 4260,
+    "consumed_pct": 1.64,
+    "remaining_pct": 98.36
+  },
+  "history": [
+    {
+      "event_type": "incident_detected",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "scenario G replayed (corrected reading)"
+    },
+    {
+      "event_type": "indicator_computed",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "user-visible 4,260/30,000 = 14.20%, burn 142.0x (sustained)"
+    },
+    {
+      "event_type": "cause_attributed",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "UO: DestinationRule/ledger-service maxConnections 200->20, http1MaxPendingRequests 1024->10 (a41f9c2)"
+    },
+    {
+      "event_type": "severity_changed",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "SEV-1: User-visible burn 142.0x on 5m and 142.0x on 1h (sustained) >= tier-1 14.4x; user-visible 4,260/30,000 = 14.20%."
+    },
+    {
+      "event_type": "plan_proposed",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "roll_back DestinationRule/ledger-service maxConnections -> 200; roll_back DestinationRule/ledger-service http1MaxPendingRequests -> 1024"
+    },
+    {
+      "event_type": "incident_escalated",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "self_heal_owner: argocd (self_heal: true) owns infra/mesh; it re-applied this path 6 times"
+    }
+  ]
+}

@@ -23,9 +23,9 @@ export function EvidenceChip({ ev }: { ev: EvidenceRef }) {
       type="button"
       onClick={() => open(ev.id)}
       title={`${ev.kind} · open raw record`}
-      className={`inline-flex items-center gap-1 rounded border bg-surface-2 px-2 py-0.5 font-mono text-xs hover:bg-border ${KIND_TONE[ev.kind] ?? "border-border"}`}
+      className={`inline-flex max-w-full items-baseline gap-1 rounded text-left border bg-surface-2 px-2 py-0.5 font-mono text-xs hover:bg-border ${KIND_TONE[ev.kind] ?? "border-border"}`}
     >
-      <span className="font-semibold">{ev.id}</span>
+      <span className="shrink-0 whitespace-nowrap font-semibold">{ev.id}</span>
       {ev.note && <span className="text-muted">· {ev.note}</span>}
     </button>
   );

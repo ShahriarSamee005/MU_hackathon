@@ -1,18 +1,21 @@
 "use client";
 
-// Incident page (DESIGN.md §4.2). P1: header, one-line summary, 1 Observe, 2 Attribute.
-// Sections 3–5 are placeholders until P3.
+// Incident page (DESIGN.md §4.2): header, one-line summary, 1 Observe, 2 Attribute, 3 Decide, 4 Act + Verify, 5 History.
+// Polls GET /incidents/{id}; every write refreshes at once.
 import Link from "next/link";
+import Act from "./Act";
 import { AIReading, InjectionBanner } from "./AIReading";
 import AttributionCard from "./AttributionCard";
 import BurnGauge from "./BurnGauge";
+import Decide from "./Decide";
 import { EvidenceDrawerProvider } from "./Evidence";
 import ExclusionWaterfall from "./ExclusionWaterfall";
 import TierTable from "./TierTable";
+import Timeline from "./Timeline";
 import { Section, SeverityBadge, SkeletonRows, Stat, StatusPill } from "../ui";
 import { ApiError } from "@/lib/api";
 import { getIncident } from "@/lib/data";
-import { burn, dateTimeBst, hhmm, int, pct, pctNum } from "@/lib/format";
+import { budgetPct, burn, dateTimeBst, hhmm, int, pct } from "@/lib/format";
 import { oneLineSummary } from "@/lib/summary";
 import type { IncidentDetail, ObserveResult } from "@/lib/types";
 import { usePoll } from "@/lib/usePoll";
@@ -62,7 +65,7 @@ function Placeholder({ text }: { text: string }) {
 }
 
 export default function IncidentView({ id }: { id: string }) {
-  const { data: inc, error, loading, updatedAt } = usePoll(`incident:${id}`, () => getIncident(id));
+  const { data: inc, error, loading, updatedAt, refresh } = usePoll(`incident:${id}`, () => getIncident(id));
 
   if (loading && !inc) {
     return (
@@ -107,10 +110,10 @@ export default function IncidentView({ id }: { id: string }) {
           right={
             inc.budget && (
               <span className="text-xs text-muted">
-                Budget used <span className="font-mono text-text">{pctNum(inc.budget.consumed_pct, inc.budget.consumed_pct < 0.1 ? 4 : 2)}</span>
-                {" · "}remaining <span className="font-mono text-text">{pctNum(inc.budget.remaining_pct, inc.budget.remaining_pct > 99.9 ? 4 : 2)}</span>
+                Budget used <span className="font-mono text-text">{budgetPct(inc.budget.consumed_pct, { used: inc.budget.consumed })}</span>
+                {" · "}remaining <span className="font-mono text-text">{budgetPct(inc.budget.remaining_pct, { used: inc.budget.consumed, remaining: true })}</span>
                 {" · "}
-                <span className="font-mono">{int(inc.budget.consumed)}</span> bad requests
+                <span className="font-mono">{inc.budget.consumed == null ? "—" : int(inc.budget.consumed)}</span> bad requests
               </span>
             )
           }
@@ -128,7 +131,7 @@ export default function IncidentView({ id }: { id: string }) {
                   {" "}· {burn(o.burn.long_burn_used)}
                 </h3>
                 <BurnGauge burn={o.burn} />
-                <TierTable tiers={o.burn.tiers} />
+                <TierTable tiers={o.burn.tiers} dataWindow={o.burn.short_window} />
               </div>
             </div>
           ) : (
@@ -148,25 +151,13 @@ export default function IncidentView({ id }: { id: string }) {
         </Section>
 
         <Section title="3 Decide">
-          <Placeholder text="Plan, safety chain and approvals: P3." />
+          <Decide inc={inc} onChanged={refresh} />
         </Section>
         <Section title="4 Act + Verify">
-          <Placeholder text="Execute, verify and close: P3." />
+          <Act inc={inc} onChanged={refresh} />
         </Section>
         <Section title="5 History">
-          {inc.history.length ? (
-            <ul className="space-y-0.5 font-mono text-xs">
-              {inc.history.map((h, i) => (
-                <li key={i}>
-                  <span className="text-muted">{dateTimeBst(h.at)}</span> <span className="text-info">{h.actor}</span>{" "}
-                  {h.event_type}
-                  {h.note && <span className="text-muted"> · {h.note}</span>}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Placeholder text="No events yet." />
-          )}
+          <Timeline history={inc.history} />
         </Section>
       </div>
     </EvidenceDrawerProvider>

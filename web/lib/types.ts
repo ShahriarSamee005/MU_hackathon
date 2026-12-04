@@ -378,7 +378,9 @@ export type EventType =
   | "kill_switch_changed"
   | "closure_refused"
   | "verification_failed"
-  | "incident_reopened";
+  | "incident_reopened"
+  /** [CONTRACT] P3: a human approved, rejected or escalated a plan or action */
+  | "approval_recorded";
 
 export interface HistoryEvent {
   id?: number;
@@ -391,6 +393,9 @@ export interface HistoryEvent {
   note: string | null;
   before_json?: string | null;
   after_json?: string | null;
+  /** P3 API also sends the parsed objects */
+  before?: Record<string, unknown> | null;
+  after?: Record<string, unknown> | null;
 }
 
 // ── API shapes (SCHEMA.md §4) ─────────────────────────────────
@@ -451,13 +456,12 @@ export interface IncidentDetail {
   history: HistoryEvent[];
 }
 
-/**
- * GET /incidents list item. SCHEMA.md names IncidentSummary but does not list its
- * fields; these follow the Command Center wireframe (DESIGN.md §4.1). Confirm with A.
- */
+/** GET /incidents list item, as A's P3 API sends it. */
 export interface IncidentSummary {
   id: string;
   scenario_id: string;
+  reading?: Reading | string;
+  manual_review?: boolean;
   status: IncidentStatus;
   severity: Severity | null;
   service?: string;
@@ -479,7 +483,9 @@ export type ApiErrorCode =
   | "RECENT_HUMAN_CHANGE"
   | "CONTROLLER_CONFLICT"
   | "NO_VERIFICATION"
-  | "SOURCE_UNAVAILABLE";
+  | "SOURCE_UNAVAILABLE"
+  /** [CONTRACT] P3, 409: a blocking guard other than self-heal refused (e.g. target_value_sanity) */
+  | "GUARD_REFUSED";
 
 export interface ApiErrorBody {
   error: ApiErrorCode | string;
