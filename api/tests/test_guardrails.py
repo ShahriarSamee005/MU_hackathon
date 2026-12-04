@@ -272,6 +272,34 @@ def test_groq_failures_raise_reasoning_unavailable(bundle_a, status, body, expec
         g.analyse(bundle_a)
 
 
+def test_groq_error_note_never_echoes_the_provider_text(bundle_a):
+    # Groq's error bodies can name the account/organisation; the note lands in the incident history
+    leak = {"error": {"message": "Organization org_SECRET123 has exceeded its quota", "type": "invalid_request"}}
+    for status in (400, 401, 413, 500):
+        g = GroqReasoning("bad", "m", client=_client(lambda req, s=status: httpx.Response(s, json=leak)))
+        with pytest.raises(ReasoningUnavailable) as exc:
+            g.analyse(bundle_a)
+        msg = str(exc.value)
+        assert f"HTTP {status}" in msg and "org_" not in msg and "Organization" not in msg
+
+
+def test_commits_list_their_citable_revision_ids(bundle_a):
+    # the model cites commit SHAs unless it is told which evidence ID stands for each commit
+    assert bundle_a.commits, "scenario A has commits"
+    sha = bundle_a.commits[0].sha
+    attribution = bundle_a.attribution.model_copy(update={"evidence": [
+        *bundle_a.attribution.evidence,
+        EvidenceRef(kind="revision", id="CFG-T1", note=f"x 1->2 in {sha[:7]} by someone"),
+        EvidenceRef(kind="log", id="LOG-T1", note=f"mentions {sha[:7]} but is not a revision"),
+    ]})
+    trusted = build_messages(bundle_a.model_copy(update={"attribution": attribution}))[1]["content"]
+    head, tail = "Pipeline facts (computed by code, trusted):\n", "\n\nEvidence texts"
+    facts = json.loads(trusted.split(head, 1)[1].split(tail, 1)[0])
+    first = next(c for c in facts["commits"] if c["sha"] == sha)
+    assert first["revision_ids"] == ["CFG-T1"]
+    assert all(set(c["revision_ids"]) <= set(facts["evidence_ids"]) for c in facts["commits"])
+
+
 def test_groq_timeout_and_missing_key(bundle_a):
     def boom(req):
         raise httpx.ReadTimeout("slow", request=req)

@@ -115,11 +115,15 @@ export function oneLineSummary(inc: IncidentDetail): string {
         ? ` ${actionWord(refusal)} held: ${refusal.guard.guard} (${because(inc, refusal.guard)}); needs a named human's approval.`
         : " Waiting for a named human's approval.";
       break;
-    case "ESCALATED":
+    case "ESCALATED": {
+      const rejected = inc.ai?.rejections?.length ?? 0;
       line += refusal
         ? ` ${actionWord(refusal)} refused: ${refusal.guard.guard} (${because(inc, refusal.guard)}). Escalated to a human.`
-        : " Escalated to a human.";
+        : rejected
+          ? ` The AI's output was rejected ${rejected} time${rejected === 1 ? "" : "s"} by named guardrails. Escalated to a human.`
+          : " Escalated to a human.";
       break;
+    }
     case "EXECUTING":
     case "VERIFYING": {
       const by = lastActor(inc, "approval_recorded", "approve");

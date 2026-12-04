@@ -409,6 +409,60 @@ export interface Health {
   mode: "normal" | "degraded";
 }
 
+// ── GET /config (SCHEMA.md §4.1, §5): slo.yaml + agent.yaml as the API holds them now ──
+export type ReasoningAdapter = "rules" | "llm" | "fault";
+export type LongWindowAssumption = "sustained" | "clean_prior";
+
+export interface ExclusionRule {
+  id: string;
+  enabled: boolean;
+  match: Record<string, unknown>;
+}
+
+export interface SloConfig {
+  reading: Reading;
+  long_window_assumption: LongWindowAssumption;
+  rps: number;
+  services: Record<string, { name: string; edge_path: boolean; measured_at: string; objective: number; window_days: number }>;
+  exclusions: ExclusionRule[];
+  burn_rate_ladder: { tier: number; long: string; short: string; factor: number; action: string }[];
+  safety: { human_change_hold_minutes: number; emergency_pattern: string; bot_authors_pattern: string };
+  timezone: { store: string; display: string };
+}
+
+export interface AgentConfig {
+  reasoning: { adapter: ReasoningAdapter; llm?: Record<string, unknown> };
+  autonomy: { default: AutonomyLevel; per_action: Record<string, AutonomyLevel>; kill_switch: boolean };
+  budgets?: Record<string, number>;
+  max_retries?: number;
+  /** live value: POST /agent/kill-switch changes it without touching agent.yaml */
+  kill_switch: boolean;
+}
+
+export interface ConfigView {
+  slo: SloConfig;
+  agent: AgentConfig;
+  /** A's P4: which fixtures new runs use; seed null = the organiser's fixtures as shipped */
+  fixtures?: { dir: string; seed: number | null };
+}
+
+/** PUT /config body: partial, only these keys (SCHEMA.md §4.1) */
+export interface ConfigPatch {
+  objective?: number;
+  reading?: Reading;
+  long_window_assumption?: LongWindowAssumption;
+  exclusions?: { id: string; enabled: boolean }[];
+  reasoning_adapter?: ReasoningAdapter;
+  autonomy?: AutonomyLevel;
+  kill_switch?: boolean;
+}
+
+/** PUT /config reply: the new config plus every incident's recomputed burn */
+export interface ConfigUpdate {
+  config: ConfigView;
+  recompute: { incident_id: string; burn: number; sli: number; is_burning: boolean }[];
+}
+
 export interface ScenarioSummary {
   id: string;
   title: string;
@@ -419,7 +473,8 @@ export interface AIBlock {
   adapter: string;
   available: boolean;
   output: ModelOutput | null;
-  rejections: { layer: string; reason: string }[];
+  /** fault: which scripted fault produced it (scenario R, A's P4) */
+  rejections: { layer: string; reason: string; fault?: string | null }[];
 }
 
 export interface Injection {

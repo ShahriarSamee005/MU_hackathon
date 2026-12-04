@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import Link from "next/link";
 import ApiBanner from "@/components/ApiBanner";
+import { ConfigProvider } from "@/components/ConfigProvider";
 import { HealthProvider } from "@/components/HealthProvider";
+import KillSwitchBanner from "@/components/KillSwitchBanner";
 import PlatformStrip from "@/components/PlatformStrip";
 import RoleSwitcher from "@/components/RoleSwitcher";
 import { ToastProvider } from "@/components/Toast";
@@ -27,8 +29,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-full flex-col bg-bg text-text">
         <HealthProvider>
+        <ConfigProvider>
         <ToastProvider>
         <ApiBanner />
+        <KillSwitchBanner />
         <header className="border-b border-border bg-surface">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
             <Link href="/" className="flex items-baseline gap-2">
@@ -51,6 +55,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">{children}</main>
         </ToastProvider>
+        </ConfigProvider>
         </HealthProvider>
       </body>
     </html>

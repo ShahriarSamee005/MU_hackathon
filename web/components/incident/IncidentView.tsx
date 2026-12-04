@@ -1,6 +1,7 @@
 "use client";
 
-// Incident page (DESIGN.md §4.2): header, one-line summary, 1 Observe, 2 Attribute, 3 Decide, 4 Act + Verify, 5 History.
+// Incident page (DESIGN.md §4.2): header, one-line summary, 1 Observe, 2 Attribute, 3 Decide, 4 Act + Verify, 5 History,
+// 6 Trajectory (the agent loop's steps, replayable).
 // Polls GET /incidents/{id}; every write refreshes at once.
 import Link from "next/link";
 import Act from "./Act";
@@ -12,6 +13,7 @@ import { EvidenceDrawerProvider } from "./Evidence";
 import ExclusionWaterfall from "./ExclusionWaterfall";
 import TierTable from "./TierTable";
 import Timeline from "./Timeline";
+import TrajectoryView from "./TrajectoryView";
 import { Section, SeverityBadge, SkeletonRows, Stat, StatusPill } from "../ui";
 import { ApiError } from "@/lib/api";
 import { getIncident } from "@/lib/data";
@@ -158,6 +160,9 @@ export default function IncidentView({ id }: { id: string }) {
         </Section>
         <Section title="5 History">
           <Timeline history={inc.history} />
+        </Section>
+        <Section title="6 Agent trajectory">
+          <TrajectoryView incidentId={inc.id} />
         </Section>
       </div>
     </EvidenceDrawerProvider>
