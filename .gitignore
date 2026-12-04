@@ -1,0 +1,7 @@
+.env
+api/data/*.db
+api/.venv/
+web/node_modules/
+web/.next/
+__pycache__/
+fixtures-seed-*/
