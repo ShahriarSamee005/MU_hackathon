@@ -3,7 +3,8 @@
 // Section 4 Act + Verify (DESIGN.md §3 ActionPanel / VerifyResult, APPFLOW §5).
 // Execute and Close look "not ready" with a tooltip until their precondition holds, but a click still asks the
 // API: the API's refusal (APPROVAL_MISSING, NO_VERIFICATION, INVALID_TRANSITION) is shown, never pre-empted.
-// Only degraded mode hard-disables execution (DESIGN.md §5).
+// Only a database outage hard-disables execution (APPFLOW §7: the API fails closed, the UI shows read-only).
+// An AI outage (/health mode "degraded", ai.available false) is manual review only: execution stays available.
 import { useState } from "react";
 import { useHealth } from "../HealthProvider";
 import { useToast } from "../Toast";
@@ -96,7 +97,8 @@ export default function Act({ inc, onChanged }: { inc: IncidentDetail; onChanged
   const executed = runnable.filter((a) => done.has(a.idempotency_key));
   const v = inc.verification;
   const recovered = !!v && v.cause_removed && v.symptom_resolved;
-  const degraded = health?.mode === "degraded";
+  const readOnly = health?.db === "down";
+  const aiDown = health?.ai?.available === false;
   // one POST per action, each with that action's own key from the plan: a resubmit of the same body is a replay
   const bodyFor = (a: PlannedAction) => ({
     plan_id: plan.plan_id,
@@ -163,8 +165,8 @@ export default function Act({ inc, onChanged }: { inc: IncidentDetail; onChanged
   const btn = "h-8 rounded-[8px] border px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40";
   const notReady = "border-dashed border-border text-muted";
   const canExecute = inc.status === "EXECUTING" && remaining.length > 0;
-  const executeTitle = degraded
-    ? "degraded: read-only, execution disabled"
+  const executeTitle = readOnly
+    ? "database unreachable: read-only, execution disabled"
     : remaining.length === 0
       ? "all actions executed: use Submit again to replay the same keys"
       : canExecute
@@ -177,7 +179,7 @@ export default function Act({ inc, onChanged }: { inc: IncidentDetail; onChanged
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          disabled={degraded || busy !== null}
+          disabled={readOnly || busy !== null}
           onClick={execute}
           title={executeTitle}
           className={`${btn} ${canExecute ? "border-accent text-accent hover:bg-accent/10" : notReady}`}
@@ -186,7 +188,7 @@ export default function Act({ inc, onChanged }: { inc: IncidentDetail; onChanged
         </button>
         <button
           type="button"
-          disabled={degraded || executed.length === 0 || busy !== null}
+          disabled={readOnly || executed.length === 0 || busy !== null}
           onClick={submitAgain}
           title={executed.length ? "send the same request(s) again (same idempotency keys)" : "nothing executed yet"}
           className={`${btn} border-border text-text hover:border-accent`}
@@ -221,7 +223,13 @@ export default function Act({ inc, onChanged }: { inc: IncidentDetail; onChanged
           {busy === "close" ? "Closing…" : "Close"}
         </button>
       </div>
-      {degraded && <p className="text-xs text-warn">degraded: read-only · execution disabled</p>}
+      {readOnly ? (
+        <p className="text-xs text-bad">database unreachable: read-only · execution disabled (the API fails closed)</p>
+      ) : (
+        aiDown && (
+          <p className="text-xs text-warn">AI unavailable: rules reading, manual review · execution still goes through the safety chain</p>
+        )
+      )}
       {replay && (
         <p role="status" className="rounded-[8px] border border-info/60 bg-info/10 px-3 py-1.5 text-sm text-info">
           {replay}

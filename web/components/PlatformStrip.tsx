@@ -35,7 +35,16 @@ export default function PlatformStrip() {
       {data?.ai && apiUp && <span className="text-ai">({data.ai.adapter})</span>}
       <span>
         Mode:{" "}
-        <span className={data?.mode === "degraded" ? "text-warn" : "text-text"}>
+        <span
+          className={data?.mode === "degraded" ? "text-warn" : "text-text"}
+          title={
+            data?.mode === "degraded"
+              ? data.db === "down"
+                ? "database unreachable: read-only, execution refused"
+                : "AI unavailable: rules reading and manual review; execution still allowed"
+              : undefined
+          }
+        >
           {apiUp && data?.mode ? data.mode : "—"}
         </span>
       </span>
