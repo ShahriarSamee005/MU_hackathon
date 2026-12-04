@@ -81,6 +81,10 @@ class ReopenBody(_Body):
     reason: str = Field(min_length=1)
 
 
+class ReseedBody(_Body):
+    seed: int
+
+
 class KillSwitchBody(_Body):
     on: bool
     actor: str = Field(min_length=1)
@@ -108,9 +112,13 @@ def router() -> APIRouter:
     def run(scenario_id: str, request: Request, background: BackgroundTasks,
             body: Optional[RunBody] = None) -> dict[str, str]:
         container = request.app.state.container
-        row, data = container.service.start_run(scenario_id, body.reading if body else None)
-        background.add_task(container.loop.run, row.id, data)
+        row, data, reasoning = container.service.start_run(scenario_id, body.reading if body else None)
+        background.add_task(container.loop.run, row.id, data, reasoning)
         return {"incident_id": row.id}
+
+    @r.post("/fixtures/reseed")
+    def reseed(body: ReseedBody, request: Request) -> dict[str, Any]:
+        return svc(request).reseed(body.seed)
 
     @r.get("/config")
     def get_config(request: Request) -> dict[str, Any]:

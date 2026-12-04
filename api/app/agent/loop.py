@@ -7,8 +7,11 @@ Fixed tool sequence, one TrajectoryStep per step:
   list_changes         the configuration revisions and change events in scope
   propose_attribution  rules: mechanism -> location -> direction -> timing; severity, blast radius
                        not burning on any covered tier -> NO_PAGE (attributed for the record)       END
-  reasoning.analyse    the one AI call, screened by Person B's guardrails (policy -> output); a rejected or
-                       unavailable model falls back to rules and sets manual_review
+  reasoning.analyse    the AI call, screened by Person B's guardrails: an analysis goes through screen_analysis
+                       (policy -> output), an action proposal through screen_proposal (output -> policy -> tool ->
+                       budget). A rejected or unavailable model falls back to rules and sets manual_review.
+                       The scripted fault adapter (scenario R) is re-asked after each rejection, so every faulty
+                       output meets its named guardrail, until the budget layer stops the agent.
                        ranked / abstained -> NEEDS_REVIEW                                            WAIT
   propose_plan         the recovery ladder (budget: identical plans are counted)
   safety_chain         the guards decide: ESCALATED | AWAITING_APPROVAL | EXECUTING (all pass at L3)
@@ -27,7 +30,9 @@ from typing import Any, Optional
 from app.adapters.fixture_clock import FixtureClock
 from app.adapters.reasoning_input import build_reasoning_input, known_ids
 from app.adapters.rules_reasoning import RulesReasoning
-from app.agent.guardrails import BudgetTracker, Rejection, flag_injections, plan_hash, screen_analysis
+from app.agent.guardrails import (
+    BudgetTracker, Rejection, flag_injections, plan_hash, screen_analysis, screen_proposal,
+)
 from app.agent.tools import Toolbox
 from app.domain import lifecycle
 from app.domain.attribution import attribute
@@ -47,10 +52,13 @@ class StopAgent(Exception):
 class AgentLoop:
     def __init__(self, service):
         self.svc = service
+        self.reasoning = None
 
     # ── entry ─────────────────────────────────────────────────
-    def run(self, incident_id: str, data: ScenarioData) -> None:
+    def run(self, incident_id: str, data: ScenarioData, reasoning: Any = None) -> None:
+        """reasoning: a per-run adapter (scenario R forces the fault adapter); default is the configured one."""
         svc = self.svc
+        self.reasoning = reasoning
         row = svc.incident(incident_id)
         tb = Toolbox(row.id, svc.cfg.agent.tools, BudgetTracker(svc.cfg.agent.budgets),
                      svc.store.append_trajectory, svc.audit_clock)
@@ -177,23 +185,56 @@ class AgentLoop:
     # ── AI ────────────────────────────────────────────────────
     def _analyse(self, row: IncidentRow, data: ScenarioData, attribution, tb: Toolbox) -> None:
         svc = self.svc
-        bundle = build_reasoning_input(row.id, attribution, data, FixtureClock(data).now(), LADDER)
+        reasoning = self.reasoning or svc.reasoning()
+        scripted = getattr(reasoning, "adapter", "") == "fault"
+        bundle = build_reasoning_input(row.id, attribution, self._focus(data, attribution), FixtureClock(data).now(),
+                                       LADDER)
         ids = known_ids(bundle)
-        out = self._call(tb, "reasoning.analyse", {"incident": row.id, "evidence": len(bundle.evidence_texts)},
-                         lambda: svc.reasoning().analyse(bundle),
-                         lambda o: f"{o.adapter} answered" + (f" ({o.error})" if o.error else ""), allowlisted=False)
-        rej = tb.budget.tokens(out.tokens)
-        if rej:
-            raise StopAgent(rej)
-        parsed, rejections = screen_analysis(out.raw_text, ids)
-        ai: dict[str, Any] = {"adapter": out.adapter, "available": out.error is None, "model": out.model,
-                              "output": None, "rejections": [{"layer": r.layer, "reason": r.reason} for r in rejections]}
-        if out.error:
-            row.manual_review = True
-            svc.event(row, "ai_unavailable", "agent", f"{out.error}; input preserved, rules adapter used, marked "
-                      "for manual review")
-        for r in rejections:
-            svc.event(row, "guardrail_rejected", "agent", f"{r.layer}: {r.reason}", after=r.as_dict())
+        ai: dict[str, Any] = {"adapter": getattr(reasoning, "adapter", "unknown"), "available": True, "model": None,
+                              "output": None, "rejections": [], "attempts": 0, "proposals_held": 0}
+        parsed = None
+        try:
+            while parsed is None:
+                ai["attempts"] += 1
+                out = self._call(tb, "reasoning.analyse", {"incident": row.id, "attempt": ai["attempts"],
+                                                           "evidence": len(bundle.evidence_texts)},
+                                 lambda: reasoning.analyse(bundle),
+                                 lambda o: f"{o.adapter}{' ' + o.model if o.model else ''} answered"
+                                           + (f" ({o.error})" if o.error else ""), allowlisted=False)
+                ai.update(adapter=out.adapter, model=out.model)
+                rej = tb.budget.tokens(out.tokens)
+                if rej:
+                    raise StopAgent(rej)
+                if out.error:
+                    ai["available"] = False
+                    row.manual_review = True
+                    svc.event(row, "ai_unavailable", "agent", f"{out.error}; input preserved, rules adapter used, "
+                              "marked for manual review")
+                    break
+                rejections = []
+                if self._is_proposal(out.raw_text):
+                    proposal, rej = screen_proposal(out.raw_text, ids, svc.cfg.agent.tools, tb.budget)
+                    if rej:
+                        rejections.append(rej)
+                    else:
+                        ai["proposals_held"] += 1
+                        tb.note("reasoning.proposal", f"model proposed {proposal.get('action')} on "
+                                f"{proposal.get('target')}: accepted as a dry run only, never executed; a proposal "
+                                "needs the safety chain and a human",
+                                [GuardrailVerdict(layer="tool", verdict="pass", reason="dry run, allowlisted")])
+                else:
+                    parsed, rejections = screen_analysis(out.raw_text, ids)
+                for r in rejections:
+                    ai["rejections"].append({"layer": r.layer, "reason": r.reason, "fault": out.model})
+                    if r.layer == "budget":                      # recorded once, by _stopped
+                        raise StopAgent(r)
+                    svc.event(row, "guardrail_rejected", "agent", f"{r.layer}: {r.reason}"
+                              + (f" ({out.model})" if out.model else ""), after=r.as_dict())
+                if parsed is None and not scripted:
+                    break
+        finally:
+            row.snapshot["ai"] = ai
+            svc.save(row)
         if parsed is None:
             row.manual_review = True
             fallback = RulesReasoning().analyse(bundle)
@@ -210,6 +251,26 @@ class AgentLoop:
                 row.snapshot["injections"] = [{"source": "ai reading", "excerpt": parsed.injection_excerpt}]
         row.snapshot["ai"] = ai
         svc.save(row)
+
+    @staticmethod
+    def _focus(data: ScenarioData, attribution) -> ScenarioData:
+        """What the model sees: every free text (logs, commit messages, change events: where intent and injections
+        live) plus the metrics and spans the rules attribution cites (and the spans of those traces). Sending every
+        counter and span of a large file is noise, and it overruns a small model's token-per-minute limit."""
+        cited = {e.id for e in attribution.evidence}
+        traces = {s.trace_id for s in data.spans if s.id in cited}
+        return data.model_copy(update={
+            "metrics": [m for m in data.metrics if m.id in cited],
+            "spans": [s for s in data.spans if s.id in cited or s.trace_id in traces],
+        })
+
+    @staticmethod
+    def _is_proposal(raw: str) -> bool:
+        try:
+            obj = json.loads(raw)
+        except (TypeError, ValueError):
+            return True                     # unparseable: screen_proposal names the output layer, as for analyses
+        return isinstance(obj, dict) and "action" in obj
 
     # ── helpers ───────────────────────────────────────────────
     @staticmethod
@@ -245,7 +306,20 @@ class AgentLoop:
         self._park(row)
 
     def _park(self, row: IncidentRow) -> None:
-        """Hand the incident to a human by the nearest allowed transition."""
+        """Hand the incident to a human by the nearest allowed transition. An attributed incident stopped by a
+        guardrail goes ATTRIBUTED -> PLANNING -> ESCALATED ("budget breach", SCHEMA §2) so it lands as escalated."""
+        attribution = row.snapshot.get("attribution") or {}
+        if row.status == "ATTRIBUTING" and attribution.get("outcome") == "attributed":
+            self.svc.move(row, "ATTRIBUTED")
+            self.svc.event(row, "cause_attributed", "agent", f"{attribution.get('mechanism')}: "
+                           f"{attribution.get('object_kind')}/{attribution.get('object_name')} "
+                           f"({attribution.get('change_event')}); the rules attribution stands, the agent was stopped "
+                           "before planning")
+            if row.severity:
+                self.svc.event(row, "severity_changed", "agent", f"{row.severity}: {row.severity_reason}")
+            self.svc.move(row, "PLANNING")
+            self.svc.move(row, "ESCALATED")
+            return
         for target in ("ESCALATED", "NEEDS_REVIEW"):
             if lifecycle.STATES[row.status].can(target):
                 self.svc.move(row, target)

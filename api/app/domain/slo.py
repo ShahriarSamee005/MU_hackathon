@@ -14,6 +14,12 @@ Owner: Person A.
   http_requests_errors_total with source = measured_at), with the exclusions applied through their metric
   equivalents (METRIC_EQUIVALENTS). If the two paths differ by more than 0.5 percentage points: a warning.
 * Extras: canary_health, shed_rate, RetryStats (when upstream_rq_total and upstream_rq_retry exist).
+* Mesh counter path (Part II files: counters, no per-request rows): the service's user requests are what the mesh
+  reports arriving at it (istio_requests_total, reporter=destination) plus its outbound calls that failed with 5xx
+  (reporter=source or waypoint): a failed upstream call is a failed user request, the success count already
+  excludes it. Per-pod and per-route series are breakdowns and are not added again. Requests shed by the local
+  limiter (429 or flag RL) are removed by the mesh-local-rate-limit rule; canary and retried attempts cannot be
+  separated in these counters, and that is stated.
 
 Nothing here reads files or config: the caller passes ObserveSettings, so changing the objective recomputes from
 the same ScenarioData without re-reading the fixtures (TECHSPEC §5.6).
@@ -209,6 +215,77 @@ def _retry_stats(requests: list[RequestObservation], metrics: list[MetricSeries]
         load_amplification=rq_total / (rq_total - rq_retry) if rq_total > rq_retry else 0.0)
 
 
+MESH_COUNTER = "istio_requests_total"
+BREAKDOWN_LABELS = ("pod", "route")
+
+
+def _is_5xx(m: MetricSeries) -> bool:
+    return str(m.labels.get("response_code", "")).startswith("5")
+
+
+def _is_shed(m: MetricSeries) -> bool:
+    return str(m.labels.get("response_code")) == "429" or m.labels.get("response_flags") == "RL"
+
+
+def _same(a: Optional[str], b: Optional[str]) -> bool:
+    return bool(a) and bool(b) and str(a).strip().lower() == str(b).strip().lower()
+
+
+def mesh_counter_path(metrics: Iterable[MetricSeries], settings: ObserveSettings) -> Optional[dict[str, Any]]:
+    """User-visible totals for the service from mesh request counters (window increases). None when absent."""
+    series = [m for m in metrics if m.name == MESH_COUNTER and not any(k in m.labels for k in BREAKDOWN_LABELS)]
+    inbound = [m for m in series if m.labels.get("reporter") == "destination"
+               and _same(m.labels.get("destination_service"), settings.service)]
+    if not inbound:
+        return None
+    outbound = [m for m in series if m.labels.get("reporter") in ("source", "waypoint")
+                and _same(m.labels.get("source_workload"), settings.service) and _is_5xx(m)]
+    raw_total = sum(m.value for m in inbound) + sum(m.value for m in outbound)
+    raw_errors = sum(m.value for m in inbound if _is_5xx(m)) + sum(m.value for m in outbound)
+    shed = sum(m.value for m in inbound if _is_shed(m))
+    return {"raw_total": int(round(raw_total)), "raw_errors": int(round(raw_errors)), "shed": int(round(shed)),
+            "series": [m.id for m in inbound + outbound]}
+
+
+def _observe_from_counters(data: ScenarioData, settings: ObserveSettings, specs: list["ExclusionSpec"],
+                           mesh: dict[str, Any]) -> ObserveResult:
+    rate_limit_on = any(s.enabled and s.metric_equivalent() == METRIC_EQUIVALENTS["mesh_rejected"] for s in specs)
+    shed = mesh["shed"] if rate_limit_on else 0
+    raw_total, raw_errors = mesh["raw_total"], mesh["raw_errors"]
+    uv_total, uv_errors = raw_total - shed, raw_errors
+    uv_rate = 0.0 if uv_total <= 0 else uv_errors / uv_total
+    exclusions = []
+    for spec in specs:
+        if spec.metric_equivalent() == METRIC_EQUIVALENTS["mesh_rejected"]:
+            removed = shed if spec.enabled else 0
+            exclusions.append(ExclusionResult(
+                rule_id=spec.id, enabled=spec.enabled, removed=removed,
+                sli_without_rule=_sli(uv_errors, uv_total + removed),
+                explain=spec.explain(removed) + " (429 / RL in the mesh counters)" if spec.enabled
+                else f"disabled: {spec.id} ({spec.describe()})"))
+        else:
+            exclusions.append(ExclusionResult(
+                rule_id=spec.id, enabled=spec.enabled, removed=0, sli_without_rule=_sli(uv_errors, uv_total),
+                explain=f"{spec.id} ({spec.describe()}): not separable in mesh request counters, nothing removed"))
+    rps = data.rps or settings.rps
+    budget_total = settings.window_days * 86400 * rps * (1 - settings.objective)
+    consumed_pct = 0.0 if budget_total <= 0 else uv_errors / budget_total * 100
+    fixture_seconds = int((data.window_end - data.window_start).total_seconds())
+    burn = compute_burn(errors=uv_errors, total=uv_total, fixture_seconds=fixture_seconds,
+                        objective=settings.objective, ladder=list(settings.ladder),
+                        assumption=settings.long_window_assumption)
+    return ObserveResult(
+        raw_total=raw_total, raw_errors=raw_errors, raw_error_rate=0.0 if raw_total == 0 else raw_errors / raw_total,
+        exclusions=exclusions, user_visible_total=uv_total, user_visible_errors=uv_errors,
+        user_visible_error_rate=uv_rate, sli=_sli(uv_errors, uv_total), objective=settings.objective,
+        budget_total=budget_total, budget_consumed=uv_errors, budget_consumed_pct=consumed_pct,
+        budget_remaining_pct=100.0 - consumed_pct, burn=burn, metric_path_error_rate=uv_rate,
+        path_mismatch_warning=(f"SLI computed from mesh request counters ({MESH_COUNTER}, "
+                               f"{len(mesh['series'])} series): this source has no per-request rows"),
+        canary_health=None, shed_rate=(shed / raw_total) if shed and raw_total else None,
+        retry=_retry_stats([], data.metrics), is_burning=any(t.fires for t in burn.tiers))
+
+
 def user_visible_requests(data: ScenarioData, settings: ObserveSettings) -> list[RequestObservation]:
     """The requests that count toward the SLI after the enabled exclusions (for blast radius and drill-downs)."""
     specs = [ExclusionSpec.from_config(e) for e in settings.exclusions if e.enabled]
@@ -220,6 +297,10 @@ def recompute(data: ScenarioData, settings: ObserveSettings) -> ObserveResult:
     """Observe one scenario for one service. Same data + new settings = new answer, no file re-read."""
     specs = [ExclusionSpec.from_config(e) for e in settings.exclusions]
     requests = [r for r in data.requests if r.service == settings.service]
+    if not requests:
+        mesh = mesh_counter_path(data.metrics, settings)
+        if mesh is not None:
+            return _observe_from_counters(data, settings, specs, mesh)
     hits = [[s.matches(r) for s in specs] for r in requests]
     configured = [s.enabled for s in specs]
 
