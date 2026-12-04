@@ -1,0 +1,26 @@
+[
+  {
+    "id": "INC-0001",
+    "scenario_id": "A",
+    "status": "AWAITING_APPROVAL",
+    "severity": "SEV-1",
+    "service": "payments-api",
+    "failing_edge": "payments-api -> ledger-service",
+    "burn": 142.0,
+    "budget_consumed_pct": 1.64,
+    "created_at": "2026-12-03T02:05:00+06:00",
+    "updated_at": "2026-12-03T02:05:00+06:00"
+  },
+  {
+    "id": "INC-0002",
+    "scenario_id": "B",
+    "status": "NO_PAGE",
+    "severity": "SEV-2",
+    "service": "payments-api",
+    "failing_edge": "payments-api -> ledger-service (canary subset)",
+    "burn": 0.7,
+    "budget_consumed_pct": 0.0069,
+    "created_at": "2026-12-03T02:05:00+06:00",
+    "updated_at": "2026-12-03T02:05:00+06:00"
+  }
+]

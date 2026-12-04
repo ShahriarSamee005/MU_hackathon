@@ -1,0 +1,214 @@
+{
+  "id": "INC-0002",
+  "scenario_id": "B",
+  "reading": "corrected",
+  "status": "NO_PAGE",
+  "severity": "SEV-2",
+  "severity_reason": "User-visible burn 0.7x is below tier 4 (1x); canary failing on its own subset",
+  "autonomy_level": "L1",
+  "manual_review": false,
+  "decision_time": "2026-12-03T02:05:00+06:00",
+  "observe": {
+    "raw_total": 30000,
+    "raw_errors": 4260,
+    "raw_error_rate": 0.142,
+    "exclusions": [
+      {
+        "rule_id": "canary-route",
+        "enabled": true,
+        "removed": 4242,
+        "sli_without_rule": 0.858,
+        "explain": "canary traffic is a rollout experiment, judged by the rollout, not the SLO"
+      },
+      {
+        "rule_id": "mesh-local-rate-limit",
+        "enabled": true,
+        "removed": 0,
+        "sli_without_rule": 0.999301,
+        "explain": "requests shed by the mesh local rate limit by design"
+      },
+      {
+        "rule_id": "retried-attempt",
+        "enabled": true,
+        "removed": 0,
+        "sli_without_rule": 0.999301,
+        "explain": "attempts after the first: the user sees one request"
+      }
+    ],
+    "user_visible_total": 25758,
+    "user_visible_errors": 18,
+    "user_visible_error_rate": 0.000699,
+    "sli": 0.999301,
+    "objective": 0.999,
+    "budget_total": 259200.00000000023,
+    "budget_consumed": 18,
+    "budget_consumed_pct": 0.0069,
+    "budget_remaining_pct": 99.9931,
+    "burn": {
+      "short_window": "5m",
+      "long_window": "1h",
+      "short_burn": 0.7,
+      "long_burn_sustained": 0.7,
+      "long_burn_clean_prior": 0.06,
+      "long_burn_used": 0.7,
+      "assumption": "sustained",
+      "single_window_burn": 0.7,
+      "tiers": [
+        {
+          "tier": 1,
+          "factor": 14.4,
+          "long": "1h",
+          "short": "5m",
+          "fires": false
+        },
+        {
+          "tier": 2,
+          "factor": 6.0,
+          "long": "6h",
+          "short": "30m",
+          "fires": false
+        },
+        {
+          "tier": 3,
+          "factor": 3.0,
+          "long": "1d",
+          "short": "2h",
+          "fires": false
+        },
+        {
+          "tier": 4,
+          "factor": 1.0,
+          "long": "3d",
+          "short": "6h",
+          "fires": false
+        }
+      ]
+    },
+    "metric_path_error_rate": null,
+    "path_mismatch_warning": null,
+    "canary_health": 0.0,
+    "shed_rate": null,
+    "retry": null,
+    "is_burning": false
+  },
+  "attribution": {
+    "outcome": "attributed",
+    "mechanism": "CANARY",
+    "failing_edge": "payments-api -> ledger-service (canary subset)",
+    "object_kind": "DestinationRule",
+    "object_name": "ledger-service-canary",
+    "fields": [
+      {
+        "field": "subsets[canary].labels.version",
+        "previous_value": "v41",
+        "current_value": "v42"
+      }
+    ],
+    "change_event": "c0ffe42",
+    "author": "ci-bot@kolapata.example",
+    "author_type": "bot",
+    "change_age_minutes": 7.0,
+    "evidence": [
+      {
+        "kind": "metric",
+        "id": "MET-B4",
+        "note": "canary errors 4,242/4,242"
+      },
+      {
+        "kind": "metric",
+        "id": "MET-B3",
+        "note": "stable errors 18/25,758"
+      },
+      {
+        "kind": "log",
+        "id": "LOG-B1",
+        "note": "upstream returned 503 (subset canary)"
+      },
+      {
+        "kind": "span",
+        "id": "SPN-B2",
+        "note": "ledger-service canary SERVER 503"
+      },
+      {
+        "kind": "revision",
+        "id": "CFG-016",
+        "note": "canary version v41 -> v42"
+      }
+    ],
+    "ruled_out": [],
+    "ranked": [],
+    "missing_evidence": [],
+    "wording": "caused_by"
+  },
+  "impact": {
+    "severity": "SEV-2",
+    "severity_reason": "canary subset failing; stable users within objective",
+    "blast_radius": [
+      "ledger-service-canary"
+    ],
+    "user_visible_requests": 25758,
+    "user_visible_error_rate": 0.000699,
+    "internal_error_rate": 0.142,
+    "amplification": null
+  },
+  "ai": {
+    "adapter": "llm",
+    "available": true,
+    "output": {
+      "failure_mode_reading": {
+        "mode": "canary version v42 returns 503",
+        "evidence_ids": [
+          "MET-B4",
+          "SPN-B2"
+        ]
+      },
+      "intent": {
+        "reading": "routine",
+        "cues": [
+          "rollout:",
+          "ci-bot"
+        ],
+        "evidence_ids": [
+          "CFG-016"
+        ]
+      },
+      "narrative": "Only the canary subset of ledger-service fails, starting with the v42 rollout. Stable traffic stays inside the objective, so users are not paging-level affected. The rollout should judge and stop the canary.",
+      "unknowns": [
+        "Does v42 fail for all routes or only charge?"
+      ],
+      "suggested_ladder_level": "roll_back",
+      "injection_suspected": false,
+      "injection_excerpt": null
+    },
+    "rejections": []
+  },
+  "injections": [],
+  "plan": null,
+  "actions": [],
+  "verification": null,
+  "budget": {
+    "consumed": 18,
+    "consumed_pct": 0.0069,
+    "remaining_pct": 99.9931
+  },
+  "history": [
+    {
+      "event_type": "indicator_computed",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "18/25,758 = 0.07%, burn 0.7x"
+    },
+    {
+      "event_type": "no_page_recorded",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "user-visible SLO not burning"
+    },
+    {
+      "event_type": "cause_attributed",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "DestinationRule/ledger-service-canary via c0ffe42"
+    }
+  ]
+}

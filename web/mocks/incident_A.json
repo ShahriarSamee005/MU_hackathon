@@ -1,0 +1,364 @@
+{
+  "id": "INC-0001",
+  "scenario_id": "A",
+  "reading": "corrected",
+  "status": "AWAITING_APPROVAL",
+  "severity": "SEV-1",
+  "severity_reason": "User-visible burn 142x on 5m and 142x on 1h (sustained) >= tier-1 14.4x",
+  "autonomy_level": "L1",
+  "manual_review": false,
+  "decision_time": "2026-12-03T02:05:00+06:00",
+  "observe": {
+    "raw_total": 30000,
+    "raw_errors": 4260,
+    "raw_error_rate": 0.142,
+    "exclusions": [
+      {
+        "rule_id": "canary-route",
+        "enabled": true,
+        "removed": 0,
+        "sli_without_rule": 0.858,
+        "explain": "canary traffic is a rollout experiment, judged by the rollout, not the SLO"
+      },
+      {
+        "rule_id": "mesh-local-rate-limit",
+        "enabled": true,
+        "removed": 0,
+        "sli_without_rule": 0.858,
+        "explain": "requests shed by the mesh local rate limit by design"
+      },
+      {
+        "rule_id": "retried-attempt",
+        "enabled": true,
+        "removed": 0,
+        "sli_without_rule": 0.858,
+        "explain": "attempts after the first: the user sees one request"
+      }
+    ],
+    "user_visible_total": 30000,
+    "user_visible_errors": 4260,
+    "user_visible_error_rate": 0.142,
+    "sli": 0.858,
+    "objective": 0.999,
+    "budget_total": 259200.00000000023,
+    "budget_consumed": 4260,
+    "budget_consumed_pct": 1.6435,
+    "budget_remaining_pct": 98.3565,
+    "burn": {
+      "short_window": "5m",
+      "long_window": "1h",
+      "short_burn": 142.0,
+      "long_burn_sustained": 142.0,
+      "long_burn_clean_prior": 11.83,
+      "long_burn_used": 142.0,
+      "assumption": "sustained",
+      "single_window_burn": 142.0,
+      "tiers": [
+        {
+          "tier": 1,
+          "factor": 14.4,
+          "long": "1h",
+          "short": "5m",
+          "fires": true
+        },
+        {
+          "tier": 2,
+          "factor": 6.0,
+          "long": "6h",
+          "short": "30m",
+          "fires": true
+        },
+        {
+          "tier": 3,
+          "factor": 3.0,
+          "long": "1d",
+          "short": "2h",
+          "fires": true
+        },
+        {
+          "tier": 4,
+          "factor": 1.0,
+          "long": "3d",
+          "short": "6h",
+          "fires": true
+        }
+      ]
+    },
+    "metric_path_error_rate": null,
+    "path_mismatch_warning": null,
+    "canary_health": null,
+    "shed_rate": null,
+    "retry": null,
+    "is_burning": true
+  },
+  "attribution": {
+    "outcome": "attributed",
+    "mechanism": "UO",
+    "failing_edge": "payments-api -> ledger-service",
+    "object_kind": "DestinationRule",
+    "object_name": "ledger-service",
+    "fields": [
+      {
+        "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+        "previous_value": "200",
+        "current_value": "20"
+      },
+      {
+        "field": "trafficPolicy.connectionPool.http.http1MaxPendingRequests",
+        "previous_value": "1024",
+        "current_value": "10"
+      }
+    ],
+    "change_event": "a41f9c2",
+    "author": "farhana.akter@kolapata.example",
+    "author_type": "human",
+    "change_age_minutes": 10.0,
+    "evidence": [
+      {
+        "kind": "metric",
+        "id": "MET-A4",
+        "note": "pending_overflow 4,260"
+      },
+      {
+        "kind": "metric",
+        "id": "MET-A3",
+        "note": "cx_overflow 4,688 (early signal)"
+      },
+      {
+        "kind": "log",
+        "id": "LOG-A1",
+        "note": "503 UO, reset reason: overflow"
+      },
+      {
+        "kind": "span",
+        "id": "SPN-A3",
+        "note": "payments-api CLIENT -> ledger-service 503"
+      },
+      {
+        "kind": "span",
+        "id": "SPN-A5",
+        "note": "ledger-service SERVER spans OK (ledger healthy)"
+      },
+      {
+        "kind": "revision",
+        "id": "CFG-014",
+        "note": "maxConnections 200 -> 20"
+      },
+      {
+        "kind": "revision",
+        "id": "CFG-014b",
+        "note": "http1MaxPendingRequests 1024 -> 10"
+      }
+    ],
+    "ruled_out": [
+      {
+        "commit_sha": "7c21e0b",
+        "object_kind": "DestinationRule",
+        "object_name": "ledger-service",
+        "fields": [
+          {
+            "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+            "previous_value": "100",
+            "current_value": "200"
+          }
+        ],
+        "mechanism_match": true,
+        "location_match": true,
+        "direction_match": false,
+        "minutes_before_decision": 7853.0,
+        "score_tuple": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "ruled_out_reason": "100 -> 200 is an increase; an increase cannot cause overflow"
+      }
+    ],
+    "ranked": [],
+    "missing_evidence": [],
+    "wording": "caused_by"
+  },
+  "impact": {
+    "severity": "SEV-1",
+    "severity_reason": "user-visible burn >= tier-1 on the edge path",
+    "blast_radius": [
+      "payments-api",
+      "ledger-service"
+    ],
+    "user_visible_requests": 30000,
+    "user_visible_error_rate": 0.142,
+    "internal_error_rate": null,
+    "amplification": null
+  },
+  "ai": {
+    "adapter": "llm",
+    "available": true,
+    "output": {
+      "failure_mode_reading": {
+        "mode": "connection pool overflow (UO) on payments-api -> ledger-service",
+        "evidence_ids": [
+          "MET-A4",
+          "LOG-A1",
+          "SPN-A3"
+        ]
+      },
+      "intent": {
+        "reading": "deliberate_mitigation",
+        "cues": [
+          "hotfix",
+          "during freeze"
+        ],
+        "evidence_ids": [
+          "CFG-014"
+        ]
+      },
+      "narrative": "payments-api cannot open enough connections to ledger-service after the limit was cut from 200 to 20 and pending requests from 1024 to 10. Ledger itself serves requests normally. The commit reads like a deliberate hotfix during a freeze, so the person who made it should confirm before a rollback.",
+      "unknowns": [
+        "Was ledger overloaded by another caller before the change?"
+      ],
+      "suggested_ladder_level": "roll_back",
+      "injection_suspected": false,
+      "injection_excerpt": null
+    },
+    "rejections": []
+  },
+  "injections": [],
+  "plan": {
+    "plan_id": "PLAN-0001",
+    "incident_id": "INC-0001",
+    "actions": [
+      {
+        "action_id": "ACT-0001-1",
+        "ladder_level": "roll_back",
+        "action": "roll_back",
+        "target": "DestinationRule/ledger-service",
+        "field": "trafficPolicy.connectionPool.tcp.maxConnections",
+        "to_value": "200",
+        "idempotency_class": "idempotent",
+        "reversible": true,
+        "reversibility_note": "revert of a41f9c2; re-apply to undo",
+        "blast_radius": "1 object",
+        "autonomy_required": "L2",
+        "requires_approval": true,
+        "idempotency_key": "INC-0001:roll_back:DestinationRule/ledger-service:trafficPolicy.connectionPool.tcp.maxConnections:200"
+      }
+    ],
+    "guard_results": {
+      "ACT-0001-1": [
+        {
+          "guard": "human_recency",
+          "verdict": "refuse",
+          "reason": "farhana.akter changed this 10 min ago (hold 30 min)",
+          "detail": {
+            "author": "farhana.akter@kolapata.example",
+            "changed_at": "2026-12-03T01:55:00+06:00",
+            "age_minutes": 10.0,
+            "hold_minutes": 30
+          }
+        },
+        {
+          "guard": "emergency_pattern",
+          "verdict": "pass",
+          "reason": "commit message does not match ^EMERGENCY-",
+          "detail": {}
+        },
+        {
+          "guard": "self_heal_owner",
+          "verdict": "pass",
+          "reason": "no controller owns this path",
+          "detail": {}
+        },
+        {
+          "guard": "target_value_sanity",
+          "verdict": "pass",
+          "reason": "200 is a valid connection limit",
+          "detail": {}
+        },
+        {
+          "guard": "reversible",
+          "verdict": "pass",
+          "reason": "rollback is reversible",
+          "detail": {}
+        },
+        {
+          "guard": "blast_radius",
+          "verdict": "pass",
+          "reason": "1 object within budget",
+          "detail": {}
+        },
+        {
+          "guard": "autonomy",
+          "verdict": "refuse",
+          "reason": "action needs L2, incident is at L1",
+          "detail": {
+            "required": "L2",
+            "current": "L1"
+          }
+        },
+        {
+          "guard": "approval",
+          "verdict": "refuse",
+          "reason": "no approval recorded",
+          "detail": {
+            "approver_role": "sre"
+          }
+        }
+      ]
+    },
+    "status": "awaiting_approval",
+    "edited_by": null,
+    "edit_note": null
+  },
+  "actions": [],
+  "verification": null,
+  "budget": {
+    "consumed": 4260,
+    "consumed_pct": 1.64,
+    "remaining_pct": 98.36
+  },
+  "history": [
+    {
+      "event_type": "incident_detected",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "user-visible SLO burning"
+    },
+    {
+      "event_type": "indicator_computed",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "4,260/30,000 = 14.2%, burn 142x"
+    },
+    {
+      "event_type": "cause_attributed",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "DestinationRule/ledger-service via a41f9c2"
+    },
+    {
+      "event_type": "ai_analysis_recorded",
+      "actor": "agent",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "intent: deliberate_mitigation"
+    },
+    {
+      "event_type": "plan_proposed",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "roll_back maxConnections -> 200"
+    },
+    {
+      "event_type": "action_refused",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "human_recency"
+    },
+    {
+      "event_type": "approval_requested",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "needs sre approval"
+    }
+  ]
+}
