@@ -222,6 +222,29 @@ def parse_agent(d: dict[str, Any]) -> AgentConfig:
                        int(_need(d, "max_retries", w)))
 
 
+def observe_settings(cfg: AppConfig, service: Optional[str] = None):
+    """Hand Observe its settings as plain domain values (the domain never imports this module or yaml).
+    service defaults to the single edge-path service in slo.yaml; name one when there are several."""
+    from app.domain.burn import TierConfig
+    from app.domain.slo import ExclusionConfig, ObserveSettings
+
+    slo = cfg.slo
+    if service is None:
+        edge = [s for s in slo.services.values() if s.edge_path]
+        if len(edge) != 1:
+            raise ConfigError(f"slo.yaml: name the service to observe; edge-path services: {[s.name for s in edge]}")
+        svc = edge[0]
+    elif service in slo.services:
+        svc = slo.services[service]
+    else:
+        raise ConfigError(f"slo.yaml: unknown service {service!r}; known: {sorted(slo.services)}")
+    return ObserveSettings(
+        service=svc.name, measured_at=svc.measured_at, objective=svc.objective, window_days=svc.window_days,
+        rps=slo.rps, exclusions=tuple(ExclusionConfig(e.id, e.enabled, dict(e.match)) for e in slo.exclusions),
+        ladder=tuple(TierConfig(t.tier, t.long, t.short, t.factor) for t in slo.burn_rate_ladder),
+        long_window_assumption=slo.long_window_assumption)
+
+
 def load_config(directory: Optional[Path | str] = None) -> AppConfig:
     folder = Path(directory) if directory else CONFIG_DIR
     return AppConfig(parse_slo(_read_yaml(folder / "slo.yaml")), parse_agent(_read_yaml(folder / "agent.yaml")),

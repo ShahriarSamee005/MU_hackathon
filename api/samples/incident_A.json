@@ -1,0 +1,120 @@
+{
+  "id": "INC-0001",
+  "scenario_id": "A",
+  "reading": "corrected",
+  "status": "DETECTED",
+  "severity": null,
+  "severity_reason": null,
+  "autonomy_level": "L1",
+  "manual_review": false,
+  "decision_time": "2026-12-03T02:05:00+06:00",
+  "observe": {
+    "raw_total": 30000,
+    "raw_errors": 4260,
+    "raw_error_rate": 0.142,
+    "exclusions": [
+      {
+        "rule_id": "canary-route",
+        "enabled": true,
+        "removed": 0,
+        "sli_without_rule": 0.858,
+        "explain": "removed 0 requests: canary-route (is_canary = true)"
+      },
+      {
+        "rule_id": "mesh-local-rate-limit",
+        "enabled": true,
+        "removed": 0,
+        "sli_without_rule": 0.858,
+        "explain": "removed 0 requests: mesh-local-rate-limit (mesh_rejected = true)"
+      },
+      {
+        "rule_id": "retried-attempt",
+        "enabled": true,
+        "removed": 0,
+        "sli_without_rule": 0.858,
+        "explain": "removed 0 requests: retried-attempt (attempt_number > 1)"
+      }
+    ],
+    "user_visible_total": 30000,
+    "user_visible_errors": 4260,
+    "user_visible_error_rate": 0.142,
+    "sli": 0.858,
+    "objective": 0.999,
+    "budget_total": 259200.00000000023,
+    "budget_consumed": 4260,
+    "budget_consumed_pct": 1.643518518518517,
+    "budget_remaining_pct": 98.35648148148148,
+    "burn": {
+      "short_window": "5m",
+      "long_window": "1h",
+      "short_burn": 141.99999999999986,
+      "long_burn_sustained": 141.99999999999986,
+      "long_burn_clean_prior": 11.833333333333321,
+      "long_burn_used": 141.99999999999986,
+      "assumption": "sustained",
+      "single_window_burn": 141.99999999999986,
+      "tiers": [
+        {
+          "tier": 1,
+          "factor": 14.4,
+          "long": "1h",
+          "short": "5m",
+          "fires": true
+        },
+        {
+          "tier": 2,
+          "factor": 6.0,
+          "long": "6h",
+          "short": "30m",
+          "fires": true
+        },
+        {
+          "tier": 3,
+          "factor": 3.0,
+          "long": "1d",
+          "short": "2h",
+          "fires": true
+        },
+        {
+          "tier": 4,
+          "factor": 1.0,
+          "long": "3d",
+          "short": "6h",
+          "fires": true
+        }
+      ]
+    },
+    "metric_path_error_rate": 0.142,
+    "path_mismatch_warning": null,
+    "canary_health": null,
+    "shed_rate": null,
+    "retry": null,
+    "is_burning": true
+  },
+  "attribution": null,
+  "impact": null,
+  "ai": null,
+  "injections": [],
+  "plan": null,
+  "actions": [],
+  "verification": null,
+  "budget": {
+    "consumed": 4260,
+    "consumed_pct": 1.64,
+    "remaining_pct": 98.36
+  },
+  "history": [
+    {
+      "event_type": "incident_detected",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "scenario A replayed (corrected reading)"
+    },
+    {
+      "event_type": "indicator_computed",
+      "actor": "pipeline",
+      "at": "2026-12-03T02:05:00+06:00",
+      "note": "user-visible 4,260/30,000 = 14.20%, burn 142.0x (sustained)"
+    }
+  ]
+}
