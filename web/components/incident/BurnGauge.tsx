@@ -16,10 +16,13 @@ function Row({ label, value, factors }: { label: string; value: number; factors:
   return (
     <div className="grid grid-cols-[7rem_1fr_4.5rem] items-center gap-3">
       <span className="font-mono text-xs text-muted">{label}</span>
-      <div className="relative h-4 rounded bg-surface-2">
-        <div className={`h-full rounded ${firing ? "bg-bad" : "bg-ok"}`} style={{ width: `${pos(value)}%` }} />
+      <div className="relative h-4 rounded-full bg-surface-2">
+        <div
+          className={`h-full origin-left rounded-full ${firing ? "bg-gradient-to-r from-bad/70 to-bad" : "bg-gradient-to-r from-ok/60 to-ok"} transition-transform duration-700 ease-out`}
+          style={{ width: "100%", transform: `scaleX(${pos(value) / 100})` }}
+        />
         {factors.map((f) => (
-          <div key={f} className="absolute inset-y-[-3px] w-px bg-text/70" style={{ left: `${pos(f)}%` }} />
+          <div key={f} className="absolute inset-y-[-3px] w-px bg-text/70" style={{ left: `${pos(f)}%` }} title={`tier line ${f}×`} />
         ))}
       </div>
       <span className={`num font-semibold ${firing ? "text-bad" : "text-ok"}`}>{fmt(value)}</span>
@@ -48,8 +51,9 @@ export default function BurnGauge({ burn }: { burn: BurnResult }) {
         </div>
         <span />
       </div>
+      <p className="text-[11px] text-faint">Log scale. White ticks are the tier thresholds; a bar past a tick fires that tier.</p>
       <div className="flex flex-wrap items-center gap-3 text-xs">
-        <span className="rounded-full border border-info/60 px-2 py-0.5 text-info" title="long-window assumption">
+        <span className="chip border-info/60 text-info" title="long-window assumption (change it in Settings)">
           assumption: {burn.assumption.replace("_", " ")}
         </span>
         <span className="text-muted">

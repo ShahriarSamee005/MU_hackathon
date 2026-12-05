@@ -23,7 +23,7 @@ export function EvidenceChip({ ev }: { ev: EvidenceRef }) {
       type="button"
       onClick={() => open(ev.id)}
       title={`${ev.kind} · open raw record`}
-      className={`inline-flex max-w-full items-baseline gap-1 rounded text-left border bg-surface-2 px-2 py-0.5 font-mono text-xs hover:bg-border ${KIND_TONE[ev.kind] ?? "border-border"}`}
+      className={`inline-flex max-w-full items-baseline gap-1 rounded-md border bg-surface-2 px-2 py-1 text-left font-mono text-xs transition-all duration-150 hover:-translate-y-px hover:bg-surface-3 active:scale-[0.97] ${KIND_TONE[ev.kind] ?? "border-border"}`}
     >
       <span className="shrink-0 whitespace-nowrap font-semibold">{ev.id}</span>
       {ev.note && <span className="text-muted">· {ev.note}</span>}
@@ -52,28 +52,32 @@ function Drawer({ incidentId, id, onClose }: { incidentId: string; id: string; o
 
   const current = loaded?.id === id ? loaded : null;
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/50" onClick={onClose}>
+    <div className="fixed inset-0 z-40 flex justify-end bg-black/55 backdrop-blur-sm animate-fade" onClick={onClose}>
       <aside
         role="dialog"
+        aria-modal="true"
         aria-label={`Evidence ${id}`}
-        className="h-full w-full max-w-xl overflow-auto border-l border-border bg-surface p-4"
+        className="h-full w-full max-w-xl overflow-auto border-l border-border-strong bg-surface p-5 shadow-[-24px_0_60px_-20px_rgb(0_0_0/0.8)] animate-slide-in"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-3 flex items-center gap-2">
-          <h3 className="font-mono font-semibold text-info">{id}</h3>
-          <span className="text-xs text-muted">raw record</span>
+        <div className="mb-4 flex items-center gap-2">
+          <div>
+            <div className="eyebrow">Evidence · raw record</div>
+            <h3 className="font-mono text-lg font-semibold text-info">{id}</h3>
+          </div>
           <button
             type="button"
             onClick={onClose}
-            className="ml-auto rounded border border-border px-2 py-0.5 text-xs text-muted hover:text-text"
+            autoFocus
+            className="btn btn-sm ml-auto"
           >
             Close (Esc)
           </button>
         </div>
-        {!current && <div className="h-40 animate-pulse rounded bg-surface-2" />}
+        {!current && <div className="skeleton h-40" />}
         {current?.error && <p className="font-mono text-sm text-bad">{current.error}</p>}
         {current?.data !== undefined && (
-          <pre className="overflow-auto rounded bg-bg p-3 font-mono text-xs leading-relaxed text-text">
+          <pre className="overflow-auto rounded-[10px] border border-border bg-bg p-4 font-mono text-xs leading-relaxed text-text animate-fade">
             {JSON.stringify(current.data, null, 2)}
           </pre>
         )}

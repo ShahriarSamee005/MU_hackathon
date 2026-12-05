@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useConfig } from "../ConfigProvider";
 import { useHealth } from "../HealthProvider";
 import { useToast } from "../Toast";
+import { IconRefresh } from "../icons";
 import { USE_MOCKS } from "@/lib/config";
 import { ops } from "@/lib/data";
 
@@ -41,15 +42,15 @@ export default function ReseedControl() {
 
   return (
     <form
-      className="flex items-center gap-2"
+      className="flex flex-wrap items-center gap-2"
       onSubmit={(e) => {
         e.preventDefault();
         reseed();
       }}
     >
-      <span className="text-xs text-muted">Seed</span>
+      <span className="text-xs text-muted">Current seed</span>
       <span
-        className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs"
+        className="chip border-border-strong bg-surface-2 font-mono text-text"
         title={cfg?.fixtures?.dir ? `fixtures: ${cfg.fixtures.dir}` : undefined}
       >
         {current ?? "shipped"}
@@ -58,17 +59,18 @@ export default function ReseedControl() {
         value={value}
         onChange={(e) => setValue(e.target.value.replace(/[^0-9]/g, ""))}
         inputMode="numeric"
-        placeholder="new seed"
+        placeholder="new seed, e.g. 4242"
         aria-label="New fixture seed"
         disabled={disabled}
-        className="h-8 w-24 rounded-[8px] border border-border bg-bg px-2 font-mono text-sm disabled:opacity-40"
+        className="field w-44 font-mono"
       />
       <button
         type="submit"
         disabled={disabled || !valid}
         title={USE_MOCKS ? "needs the API" : "POST /fixtures/reseed: regenerate fixtures; new runs use them"}
-        className="h-8 rounded-[8px] border border-border bg-surface-2 px-3 text-sm font-semibold hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
+        className="btn"
       >
+        <IconRefresh className={`h-4 w-4 ${busy ? "animate-spin-slow" : ""}`} />
         {busy ? "Reseeding…" : "Reseed"}
       </button>
     </form>

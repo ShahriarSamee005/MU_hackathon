@@ -13,12 +13,12 @@ function actorKind(actor: string): ActorKind {
   return "other";
 }
 
-const BADGE: Record<ActorKind, { text: string; cls: string }> = {
-  pipeline: { text: "PIPE", cls: "border-border text-muted" },
-  agent: { text: "AGENT", cls: "border-info/60 text-info" },
-  ai: { text: "AI", cls: "border-accent/70 text-accent" },
-  human: { text: "HUMAN", cls: "border-ok/60 text-ok" },
-  other: { text: "SYS", cls: "border-border text-muted" },
+const BADGE: Record<ActorKind, { text: string; cls: string; dot: string }> = {
+  pipeline: { text: "PIPE", cls: "border-border-strong text-muted", dot: "bg-faint" },
+  agent: { text: "AGENT", cls: "border-info/60 text-info", dot: "bg-info" },
+  ai: { text: "AI", cls: "border-ai/70 text-ai", dot: "bg-ai" },
+  human: { text: "HUMAN", cls: "border-ok/60 text-ok", dot: "bg-ok" },
+  other: { text: "SYS", cls: "border-border-strong text-muted", dot: "bg-faint" },
 };
 
 /** "role:sre:tanvir" -> "sre · tanvir" */
@@ -96,24 +96,35 @@ function Diff({ before, after, note }: { before: Record<string, unknown> | null;
 export default function Timeline({ history }: { history: HistoryEvent[] }) {
   if (!history.length) return <p className="text-muted">No events yet.</p>;
   return (
-    <ol className="relative space-y-2 border-l border-border pl-4">
+    <>
+      <p className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+        <span>Who:</span>
+        {(["pipeline", "agent", "ai", "human"] as ActorKind[]).map((k) => (
+          <span key={k} className="inline-flex items-center gap-1.5">
+            <span className={`h-2 w-2 rounded-full ${BADGE[k].dot}`} /> {BADGE[k].text.toLowerCase()}
+          </span>
+        ))}
+        <span className="text-faint">· red = refused · green = done · amber = flagged or decided</span>
+      </p>
+    <ol className="relative space-y-3 border-l border-border pl-5">
       {history.map((h, i) => {
         const kind = actorKind(h.actor);
         const b = BADGE[kind];
         return (
-          <li key={h.id ?? i} className="relative">
-            <span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full border border-border bg-surface-2" aria-hidden />
+          <li key={h.id ?? i} className="relative animate-rise" style={{ animationDelay: `${Math.min(i, 12) * 30}ms` }}>
+            <span className={`absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-surface ${b.dot}`} aria-hidden />
             <div className="flex flex-wrap items-baseline gap-x-2 text-xs">
-              <span className="text-muted">{dateTimeBst(h.at)}</span>
+              <span className="text-faint">{dateTimeBst(h.at)}</span>
               <span className={`rounded border px-1 font-mono text-[10px] ${b.cls}`}>{b.text}</span>
               {(kind === "human" || kind === "other") && <span className="font-mono text-muted">{actorLabel(h.actor)}</span>}
               <span className={`font-mono ${eventTone(h.event_type)}`}>{h.event_type}</span>
             </div>
-            {h.note && <p className="text-sm">{h.note}</p>}
+            {h.note && <p className="mt-0.5 text-sm text-text/90">{h.note}</p>}
             <Diff before={h.before ?? parse(h.before_json)} after={h.after ?? parse(h.after_json)} note={h.note} />
           </li>
         );
       })}
     </ol>
+    </>
   );
 }

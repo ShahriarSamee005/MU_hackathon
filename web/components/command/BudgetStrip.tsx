@@ -1,4 +1,7 @@
 // Error budget strip (DESIGN.md §4.1): remaining per service + which incidents consumed it.
+import Link from "next/link";
+import { IconGauge } from "../icons";
+import { Empty } from "../ui";
 import { budgetPct, pctNum } from "@/lib/format";
 import type { IncidentSummary } from "@/lib/types";
 
@@ -10,33 +13,45 @@ export default function BudgetStrip({ incidents }: { incidents: IncidentSummary[
     byService.set(s, [...(byService.get(s) ?? []), i]);
   }
   if (byService.size === 0) {
-    return <p className="text-muted">No budget consumed by recorded incidents.</p>;
+    return (
+      <Empty icon={<IconGauge className="h-5 w-5" />} title="No budget consumed by recorded incidents">
+        When an incident lets real users fail, the share of the error budget it used shows here per service.
+      </Empty>
+    );
   }
   return (
-    <ul className="space-y-1">
-      {[...byService].map(([service, list]) => {
+    <ul className="stagger grid gap-3 md:grid-cols-2">
+      {[...byService].map(([service, list], n) => {
         const used = list.reduce((t, i) => t + (i.budget_consumed_pct ?? 0), 0);
         const remaining = Math.max(0, 100 - used);
+        const tone = remaining < 50 ? "text-bad" : remaining < 80 ? "text-warn" : "text-ok";
+        const bar = remaining < 50 ? "bg-bad" : remaining < 80 ? "bg-warn" : "bg-ok";
         return (
-          <li key={service} className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span className="font-mono">{service}</span>
-            <span>
-              remaining{" "}
-              <span className={`font-mono tabular-nums ${remaining < 50 ? "text-bad" : "text-ok"}`}>
-                {pctNum(remaining)}
+          <li key={service} className="rounded-[12px] border border-border bg-surface-2/60 p-4" style={{ "--i": n } as React.CSSProperties}>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="font-mono text-sm font-semibold">{service}</span>
+              <span className="text-xs text-muted">
+                remaining <span className={`font-mono text-base font-semibold tabular-nums ${tone}`}>{pctNum(remaining)}</span>
               </span>
-            </span>
-            <div className="h-1.5 w-40 overflow-hidden rounded bg-surface-2" aria-hidden>
-              <div className="h-full bg-ok" style={{ width: `${remaining}%` }} />
             </div>
-            <span className="text-muted">
-              consumed by:{" "}
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-bg" aria-hidden>
+              <div
+                className={`h-full origin-left rounded-full ${bar} transition-transform duration-700`}
+                style={{ transform: `scaleX(${remaining / 100})` }}
+              />
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+              consumed by
               {list.map((i) => (
-                <span key={i.id} className="mr-2 font-mono text-text">
+                <Link
+                  key={i.id}
+                  href={`/incidents/${encodeURIComponent(i.id)}`}
+                  className="chip border-border-strong font-mono text-text transition-colors hover:border-info hover:text-info"
+                >
                   {i.id} {budgetPct(i.budget_consumed_pct ?? 0)}
-                </span>
+                </Link>
               ))}
-            </span>
+            </div>
           </li>
         );
       })}

@@ -86,7 +86,8 @@ export default function TrajectoryView({ incidentId }: { incidentId: string }) {
           onClick={() => go(replaying ? at - 1 : 0)}
           disabled={replaying && at === 0}
           title={replaying ? "previous step" : "replay from step 1"}
-          className="h-8 min-w-8 rounded-[8px] border border-border bg-surface-2 px-2 font-mono hover:border-accent disabled:opacity-40"
+          className="btn btn-sm min-w-8 font-mono"
+          aria-label={replaying ? "previous step" : "replay from step 1"}
         >
           ◀
         </button>
@@ -98,12 +99,13 @@ export default function TrajectoryView({ incidentId }: { incidentId: string }) {
           onClick={() => go(at + 1)}
           disabled={!replaying || at === last}
           title="next step"
-          className="h-8 min-w-8 rounded-[8px] border border-border bg-surface-2 px-2 font-mono hover:border-accent disabled:opacity-40"
+          className="btn btn-sm min-w-8 font-mono"
+          aria-label="next step"
         >
           ▶
         </button>
         {replaying ? (
-          <button type="button" onClick={() => setCursor(null)} className="text-xs text-info hover:underline">
+          <button type="button" onClick={() => setCursor(null)} className="btn btn-ghost btn-sm text-info">
             show all
           </button>
         ) : (
@@ -123,8 +125,8 @@ export default function TrajectoryView({ incidentId }: { incidentId: string }) {
           return (
             <li
               key={s.step}
-              className={`rounded-[8px] border px-3 py-2 transition-opacity ${
-                isCurrent ? "border-accent bg-accent/5" : bad ? "border-bad/50" : "border-border"
+              className={`rounded-[10px] border px-3 py-2 transition-all duration-300 ${
+                isCurrent ? "border-accent bg-accent/[0.07] shadow-[0_0_0_3px_rgb(63_182_139/0.12)]" : bad ? "border-bad/50 bg-bad/[0.04]" : "border-border hover:bg-surface-2/50"
               } ${future ? "opacity-30" : ""}`}
             >
               <button type="button" onClick={() => go(i)} className="flex w-full flex-wrap items-baseline gap-x-3 gap-y-1 text-left">
@@ -136,7 +138,7 @@ export default function TrajectoryView({ incidentId }: { incidentId: string }) {
                 <span className="font-mono text-xs text-muted">{offset(s, steps[0])}</span>
               </button>
               {(isCurrent || (!replaying && bad)) && (
-                <div className="mt-2 grid gap-2 border-t border-border pt-2 text-sm md:grid-cols-[160px_1fr]">
+                <div className="mt-2 grid gap-2 border-t border-border pt-2 text-sm animate-fade md:grid-cols-[160px_1fr]">
                   <span className="text-xs text-muted">result</span>
                   <span>{s.result_summary}</span>
                   <span className="text-xs text-muted">args digest</span>

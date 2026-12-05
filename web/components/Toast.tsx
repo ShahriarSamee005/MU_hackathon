@@ -3,6 +3,7 @@
 // Toast (DESIGN.md §3): error code + message + the key detail for that code (SCHEMA.md §4.3).
 // RECENT_HUMAN_CHANGE shows author and age; APPROVAL_MISSING the approver role; NO_VERIFICATION says verify first.
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { IconAlert, IconCheck, IconInfo, IconX } from "./icons";
 import { ApiError } from "@/lib/api";
 
 type Tone = "error" | "ok" | "info";
@@ -79,11 +80,17 @@ export function errorDetail(code: string, d: Record<string, unknown>): string | 
 }
 
 const TONE: Record<Tone, string> = {
-  error: "border-bad/70 bg-bad/10",
-  ok: "border-ok/70 bg-ok/10",
-  info: "border-info/70 bg-info/10",
+  error: "border-bad/60",
+  ok: "border-ok/60",
+  info: "border-info/60",
 };
 const TITLE_TONE: Record<Tone, string> = { error: "text-bad", ok: "text-ok", info: "text-info" };
+const ICON: Record<Tone, React.ReactNode> = {
+  error: <IconAlert className="h-4 w-4" />,
+  ok: <IconCheck className="h-4 w-4" />,
+  info: <IconInfo className="h-4 w-4" />,
+};
+const ICON_BG: Record<Tone, string> = { error: "bg-bad/15 text-bad", ok: "bg-ok/15 text-ok", info: "bg-info/15 text-info" };
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
@@ -125,26 +132,29 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-[min(28rem,calc(100vw-2rem))] flex-col gap-2" aria-live="polite">
+      <div className="pointer-events-none fixed bottom-5 right-5 z-50 flex w-[min(26rem,calc(100vw-2.5rem))] flex-col gap-2" aria-live="polite">
         {items.map((t) => (
           <div
             key={t.id}
             role={t.tone === "error" ? "alert" : "status"}
-            className={`pointer-events-auto rounded-[8px] border px-3 py-2 text-sm shadow-lg backdrop-blur ${TONE[t.tone]}`}
+            className={`pointer-events-auto flex gap-3 rounded-[12px] border bg-surface/95 px-3.5 py-3 text-sm shadow-[0_18px_40px_-12px_rgb(0_0_0/0.8)] backdrop-blur-xl animate-toast-in ${TONE[t.tone]}`}
           >
-            <div className="flex items-start gap-2">
-              <span className={`font-mono text-xs font-semibold ${TITLE_TONE[t.tone]}`}>{t.title}</span>
-              <button
-                type="button"
-                onClick={() => dismiss(t.id)}
-                className="ml-auto text-xs text-muted hover:text-text"
-                aria-label="Dismiss"
-              >
-                ✕
-              </button>
+            <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${ICON_BG[t.tone]}`}>{ICON[t.tone]}</span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start gap-2">
+                <span className={`font-mono text-xs font-semibold ${TITLE_TONE[t.tone]}`}>{t.title}</span>
+                <button
+                  type="button"
+                  onClick={() => dismiss(t.id)}
+                  className="-mr-1 -mt-1 ml-auto rounded-md p-1 text-muted transition-colors hover:bg-surface-2 hover:text-text"
+                  aria-label="Dismiss"
+                >
+                  <IconX className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              {t.message && <p className="mt-0.5 text-text">{t.message}</p>}
+              {t.detail && <p className="mt-1 font-mono text-xs text-muted">{t.detail}</p>}
             </div>
-            {t.message && <p className="mt-0.5 text-text">{t.message}</p>}
-            {t.detail && <p className="mt-0.5 font-mono text-xs text-muted">{t.detail}</p>}
           </div>
         ))}
       </div>

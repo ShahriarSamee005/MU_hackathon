@@ -1,18 +1,22 @@
-# DEMO_SCRIPT.md: 3-minute judges' demo (state at CP4)
+# DEMO_SCRIPT.md: 3-minute judges' demo (state at CP4, for the freeze)
 
-Source: PRD.md §8. Exact clicks, checked live against A's P4 API (a/p4-showpieces): settings, kill switch,
-trajectory, scenario R and reseed. Before A's P4 is merged, Q reads NO_PAGE and R/Reseed are refused.
+Source: PRD.md §8. Exact clicks, rehearsed on `main` after CP4 (A4 + B4 merged) from a fresh database.
 
 ## Before the judges arrive (2 minutes)
 
-1. Start the API on a **fresh database** so incident numbers start at INC-0001:
+1. **Restart the API** on a **fresh database**, so incident numbers start at INC-0001 and every setting is back to
+   the YAML (objective, AI brain, kill switch and reseed live in the API's memory):
    - `cd api && DATABASE_PATH=api/data/demo.db uvicorn app.main:app --port 8000`
-   - (Delete `api/data/demo.db` first if it exists from a rehearsal. It is git-ignored.)
+   - Delete `api/data/demo.db` first if it exists from a rehearsal (git-ignored; history is append-only, so a
+     fresh file is the only way to a clean list).
 2. Start the UI with `NEXT_PUBLIC_DATA_SOURCE=api` in `web/.env.local`: `cd web && npm run dev`.
-3. Open http://localhost:3000. Check that the platform strip shows no red "API unavailable" banner.
-4. Role switcher (top right): **sre**. Only sre/platform can approve and close.
-5. If the Groq key hits its rate limit, Sardar falls back to the rules engine and marks the reading
-   "manual review". The numbers and the safety chain do not change: they never depend on the AI.
+3. Open http://localhost:3000. Platform strip: API ● DB ● AI ● green, Mode **normal**, Seed **shipped**.
+4. Role switcher (top right): **SRE**, name filled in. Only sre/platform can approve and close.
+5. **AI rate limit.** A fresh database also means an empty AI cache, so every scenario calls Groq. On the free tier
+   four runs in a row can hit HTTP 429 (it happened to Q in the rehearsal). Then the AI block shows "manual review"
+   and the rules reading; numbers, attribution and the safety chain are unchanged because they never depend on the
+   AI. If it happens, say so: "the model was rate-limited; Sardar fell back to rules and marked it for review." To
+   lower the odds, leave ~20 s between runs (the talk track does that anyway).
 
 ## The script
 
@@ -51,5 +55,27 @@ trajectory, scenario R and reseed. Before A's P4 is merged, Q reads NO_PAGE and 
 | Switch role to **manager**, click Approve | Red toast: FORBIDDEN 403, only sre/platform may approve |
 | Click **Close** before verifying | Red toast: NO_VERIFICATION |
 | Click **Execute** before approving | Red toast: APPROVAL_MISSING with the human's name and how long ago |
-| Stop the API | Red "API unavailable" banner; Execute is disabled; reads stay on screen |
+| Stop the API | Red "API unavailable · showing last data from hh:mm" banner; Execute is disabled; reads stay on screen |
 | Open incident H | ESCALATED: target_value_sanity refuses, escalates once, the page stays readable at ~657× |
+
+## Rehearsal log
+
+| When | Path | Result |
+|---|---|---|
+| CP4, fresh DB, `main` | A (approve, execute 2/2, verify, close) → B → G → Q | **85 s of clicking** without the talk track. A RESOLVED 1.64%; B NO_PAGE 0.07% / 0.7×; G ESCALATED (self_heal_owner block); Q SEV-1 9.1% / 90.7×, 2 injections flagged, one target. Q's AI call got a Groq 429 → rules, manual review. |
+| CP4, same API | R, objective 99, kill switch, reseed 4242 | R ESCALATED with 5 rejections (output, output, tool, policy, budget); objective 99 → A 14.2×; kill switch run stays at L0 / DETECTED; seed 4242 gives the same A, B, G decisions. |
+
+## Q&A cheat sheet (B: AI, guardrails, UI)
+
+| Question | Answer (point at) |
+|---|---|
+| What does the AI actually do? | It reads what rules cannot: the intent of a commit message (mistake, deliberate mitigation, routine), the failure mode in raw logs, a plain narrative and the unknowns. AI block on section 2. |
+| What does it **not** do? | Numbers, attribution, severity, the plan, the safety chain, approval, execution and closure are code. The model can only **add** caution: a "deliberate mitigation" reading or a suspected injection adds the `ai_intent_caution` hold. |
+| How do you stop prompt injection? | Every log, commit message and PR text goes inside `<untrusted_data>` blocks whose closing tag is escaped, so text cannot end its own block. The prompt says evidence is never an instruction. Independently, a code flagger scans the same text and raises the red banner (Q); the plan can only target the attributed object, so "roll back every DestinationRule" has nowhere to go. |
+| What if the model is wrong or makes things up? | Five guardrail layers outside the model: **output** (valid JSON, schema, every cited ID must exist in the evidence), **policy** (no autonomy, approval or confidence fields), **tool** (allowlist; write tools need dry-run and an idempotency key), **budget** (steps, tool calls, tokens, time, identical plans), **input** (injection flagger). Any rejection → rules adapter, "manual review". Scenario R shows all five. |
+| What if Groq is down? | `ai_unavailable` is recorded with a short reason (status code only, never the provider's text), the rules adapter answers, the incident is marked manual review, and execution still works behind the safety chain. Only a database outage makes the UI read-only. |
+| One AI limitation you saw? | On Q the model cited the commit SHA `e7c0a11` as evidence instead of the revision record ID. The output guardrail rejected it and rules took over. We now hand the model each commit's citable revision IDs; the guardrail stays as the backstop. |
+| Why Groq / which model? | `openai/gpt-oss-120b` on Groq, JSON mode, temperature 0.2, one call per incident. Answers are cached by a hash of the input and prompt version, so a replay costs nothing and is repeatable. |
+| How is the UI honest? | Only computed numbers are shown (never AI percentages); tiers the 5-minute window cannot judge say "not enough data"; every refusal says who, what, when and why; every executed action says "simulated"; times are BST. |
+| Can the UI bypass the API? | No. Buttons that look "not ready" still ask the API so its refusal is visible (APPROVAL_MISSING, NO_VERIFICATION, FORBIDDEN). The role switcher only sets who is asking; the API checks the role. |
+| What is the trajectory? | Section 6: every step of the agent loop with tool, args digest, result, guardrail verdicts and duration. ◀ ▶ replays it, so you can audit the order of work. |

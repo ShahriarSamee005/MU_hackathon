@@ -36,14 +36,14 @@ export default function TierTable({ tiers, dataWindow }: { tiers: TierResult[]; 
           {tiers.map((t) => {
             const covered = isCovered(t, dataWindow);
             return (
-              <tr key={t.tier} className={`border-t border-border ${covered ? "" : "text-muted"}`}>
+              <tr key={t.tier} className={`border-t border-border transition-colors hover:bg-surface-2/50 ${covered ? "" : "text-faint"}`}>
                 <td className="py-1">{t.tier}</td>
                 <td className="py-1">{t.long}</td>
                 <td className="py-1">{t.short}</td>
                 <td className="num py-1">{t.factor}×</td>
                 {covered ? (
                   <td className={`py-1 text-right font-semibold ${t.fires ? "text-bad" : "text-muted"}`}>
-                    {t.fires ? "✔" : "✖"}
+                    {t.fires ? "✔ fires" : "✖ quiet"}
                   </td>
                 ) : (
                   <td className="py-1 text-right font-sans text-xs" title={`needs ${t.short} of data; we have ${dataWindow}`}>

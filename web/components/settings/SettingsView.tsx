@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useConfig } from "../ConfigProvider";
 import { useHealth } from "../HealthProvider";
 import { useToast } from "../Toast";
+import { IconPower, IconShield, IconSliders, IconSparkles, IconTarget } from "../icons";
 import { Section, SkeletonRows } from "../ui";
 import { USE_MOCKS } from "@/lib/config";
 import { ops } from "@/lib/data";
@@ -54,7 +55,7 @@ function Radio<T extends string>({
   disabled: boolean;
 }) {
   return (
-    <div role="radiogroup" aria-label={name} className="inline-flex overflow-hidden rounded-[8px] border border-border">
+    <div role="radiogroup" aria-label={name} className="inline-flex gap-1 rounded-[11px] border border-border bg-bg p-1">
       {options.map((o) => (
         <button
           key={o.id}
@@ -63,8 +64,8 @@ function Radio<T extends string>({
           aria-checked={value === o.id}
           disabled={disabled}
           onClick={() => value !== o.id && onChange(o.id)}
-          className={`px-3 py-1 font-mono text-sm disabled:cursor-not-allowed disabled:opacity-50 ${
-            value === o.id ? "bg-accent/20 text-accent" : "bg-surface-2 text-muted hover:text-text"
+          className={`rounded-[8px] px-3 py-1.5 font-mono text-sm transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${
+            value === o.id ? "bg-accent/15 text-accent shadow-[0_0_0_1px_rgb(63_182_139/0.5)_inset]" : "text-muted hover:bg-surface-2 hover:text-text"
           }`}
         >
           {o.label}
@@ -76,10 +77,10 @@ function Radio<T extends string>({
 
 function Row({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="grid gap-2 border-t border-border py-3 first:border-t-0 first:pt-0 last:pb-0 md:grid-cols-[220px_1fr]">
+    <div className="grid gap-3 border-t border-border py-4 first:border-t-0 first:pt-0 last:pb-0 md:grid-cols-[240px_1fr]">
       <div>
-        <div className="font-medium">{label}</div>
-        {hint && <div className="text-xs text-muted">{hint}</div>}
+        <div className="font-medium text-text">{label}</div>
+        {hint && <div className="mt-0.5 text-xs leading-snug text-muted">{hint}</div>}
       </div>
       <div>{children}</div>
     </div>
@@ -172,7 +173,7 @@ export default function SettingsView() {
   if (loading && !cfg) {
     return (
       <div className="space-y-4">
-        <h1 className="text-lg font-semibold">Settings</h1>
+        <h1 className="text-2xl font-semibold">Settings</h1>
         <Section title="Loading config">
           <SkeletonRows rows={5} />
         </Section>
@@ -182,7 +183,7 @@ export default function SettingsView() {
   if (!cfg) {
     return (
       <div className="space-y-4">
-        <h1 className="text-lg font-semibold">Settings</h1>
+        <h1 className="text-2xl font-semibold">Settings</h1>
         <Section title="Config unavailable">
           <p className="text-bad">GET /config failed{error instanceof Error ? `: ${error.message}` : ""}.</p>
         </Section>
@@ -195,34 +196,44 @@ export default function SettingsView() {
   const brain = cfg.agent.reasoning.adapter;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-baseline gap-3">
-        <h1 className="text-lg font-semibold">Settings</h1>
-        <span className="text-xs text-muted">
-          {USE_MOCKS
-            ? "mock data: changes stay in this browser tab"
-            : "held in the API's memory: restarting the API goes back to api/config/*.yaml"}
-        </span>
-        {saving && <span className="text-xs text-info">saving {saving}…</span>}
+    <div className="mx-auto max-w-5xl space-y-6">
+      <div className="animate-rise">
+        <p className="eyebrow text-accent">Settings</p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-text">How Sardar judges and acts</h1>
+        <p className="mt-2 max-w-2xl text-[15px] text-muted">
+          Every change applies at once: the API recomputes every incident in place, without re-running it.
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+          <span className="chip border-border-strong text-muted">
+            {USE_MOCKS
+              ? "mock data: changes stay in this browser tab"
+              : "held in the API's memory: restarting the API goes back to api/config/*.yaml"}
+          </span>
+          {saving && <span className="chip border-info/60 text-info animate-fade">saving {saving}…</span>}
+        </div>
       </div>
 
       {/* KILL SWITCH first: the one control an operator must find in a hurry */}
       <section
         id="kill-switch"
-        className={`flex flex-wrap items-center gap-4 rounded-[8px] border p-4 ${
-          killOn ? "border-warn bg-warn/10" : "border-border bg-surface"
+        className={`card flex flex-wrap items-center gap-5 p-5 transition-colors duration-300 animate-rise ${
+          killOn ? "border-warn bg-warn/[0.08]" : ""
         }`}
       >
-        <div className="flex-1">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">Kill switch</h2>
-          <p className="mt-1">
+        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${killOn ? "bg-warn/20 text-warn" : "bg-bad/10 text-bad"}`}>
+          <IconPower className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-semibold text-text">Kill switch</h2>
+          <p className="mt-0.5 text-[13px] text-muted">The emergency stop: one click makes the agent observe-only everywhere.</p>
+          <p className="mt-2">
             {killOn ? (
               <span className="font-semibold text-warn">ON: the agent is observe-only (L0). Every execution is refused.</span>
             ) : (
               <span className="text-muted">OFF: the agent works at its normal autonomy level.</span>
             )}
           </p>
-          <p className="text-xs text-muted">
+          <p className="mt-1 text-xs text-faint">
             POST /agent/kill-switch as <span className="font-mono">{actorString(op)}</span>; open incidents drop to L0 and
             the change is recorded in their history.
           </p>
@@ -233,15 +244,21 @@ export default function SettingsView() {
           aria-checked={killOn}
           disabled={disabled}
           onClick={() => setKill(!killOn)}
-          className={`min-w-28 rounded-[8px] border px-4 py-2 font-mono text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50 ${
-            killOn ? "border-warn bg-warn text-bg hover:bg-warn/80" : "border-bad/70 text-bad hover:bg-bad/10"
+          className={`btn h-11 min-w-36 px-5 font-mono text-sm font-bold ${
+            killOn ? "border-warn bg-warn text-bg hover:!bg-warn/85" : "btn-danger"
           }`}
         >
+          <IconPower className="h-4 w-4" />
           {killOn ? "TURN OFF" : "KILL SWITCH"}
         </button>
       </section>
 
-      <Section title="Objective & reading">
+      <Section
+        id="objective"
+        icon={<IconTarget className="h-4 w-4" />}
+        title="Objective and reading"
+        subtitle="How reliable the service must be, and which telemetry reading new runs use. Changing the objective recomputes every incident."
+      >
         <Row
           label="Objective"
           hint={`error budget: ${(100 - shown).toFixed(2)}% of requests may fail over the window`}
@@ -260,19 +277,20 @@ export default function SettingsView() {
               onPointerUp={commitObjective}
               onKeyUp={commitObjective}
               onBlur={commitObjective}
-              className="w-64 accent-[var(--color-accent)]"
+              className="w-72 accent-[var(--color-accent)]"
             />
             <span className="font-mono text-xs text-muted">{OBJ_MAX}</span>
-            <span className="num min-w-16 font-mono text-lg font-semibold">{shown.toFixed(2)}%</span>
+            <span className="num min-w-20 font-mono text-2xl font-semibold text-text">{shown.toFixed(2)}%</span>
           </div>
-          <div className="mt-2 flex flex-wrap gap-1">
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-xs text-faint">Presets</span>
             {OBJ_PRESETS.map((p) => (
               <button
                 key={p}
                 type="button"
                 disabled={disabled || p === objectivePct}
                 onClick={() => put(`objective ${p}%`, { objective: toObjective(p) })}
-                className="rounded border border-border bg-surface-2 px-2 py-0.5 font-mono text-xs hover:border-accent disabled:cursor-not-allowed disabled:opacity-50"
+                className={`btn btn-sm font-mono ${p === objectivePct ? "border-accent/60 text-accent disabled:opacity-100" : ""}`}
               >
                 {p}%
               </button>
@@ -304,20 +322,22 @@ export default function SettingsView() {
           />
         </Row>
         {lastUpdate && (
-          <div className="mt-3 rounded-[8px] border border-info/40 bg-info/5 p-3">
+          <div className="mt-4 rounded-[12px] border border-info/40 bg-info/[0.05] p-4 animate-pop">
             <div className="text-xs text-info">After {lastUpdate.what}: recomputed without re-running</div>
             <RecomputeTable update={lastUpdate.update} />
           </div>
         )}
       </Section>
 
-      <Section title="Exclusions">
-        <p className="mb-2 text-xs text-muted">
-          Requests these rules remove do not count against users. Turning one off puts those requests back in the SLI.
-        </p>
-        <ul className="space-y-2">
+      <Section
+        id="exclusions"
+        icon={<IconSliders className="h-4 w-4" />}
+        title="Exclusions"
+        subtitle="Requests these rules remove do not count against users. Turning one off puts those requests back in the SLI."
+      >
+        <ul className="divide-y divide-border">
           {cfg.slo.exclusions.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center gap-3">
+            <li key={r.id} className="flex flex-wrap items-center gap-3 py-2.5 first:pt-0 last:pb-0">
               <label className="flex cursor-pointer items-center gap-2">
                 <input
                   type="checkbox"
@@ -328,9 +348,10 @@ export default function SettingsView() {
                       exclusions: [{ id: r.id, enabled: e.target.checked }],
                     })
                   }
-                  className="accent-[var(--color-accent)]"
+                  className="h-4 w-4 accent-[var(--color-accent)]"
                 />
-                <span className="font-mono">{r.id}</span>
+                <span className={`font-mono ${r.enabled ? "text-text" : "text-muted line-through"}`}>{r.id}</span>
+                <span className={`chip ${r.enabled ? "border-ok/50 text-ok" : "border-border-strong text-muted"}`}>{r.enabled ? "on" : "off"}</span>
               </label>
               <span className="font-mono text-xs text-muted">{JSON.stringify(r.match)}</span>
             </li>
@@ -338,7 +359,12 @@ export default function SettingsView() {
         </ul>
       </Section>
 
-      <Section title="AI brain">
+      <Section
+        id="ai-brain"
+        icon={<IconSparkles className="h-4 w-4" />}
+        title="AI brain"
+        subtitle="Which reader interprets intent, logs and commits on the next run. Rules decide; the AI only reads and can add caution."
+      >
         <Radio
           name="AI brain"
           value={brain}
@@ -346,11 +372,16 @@ export default function SettingsView() {
           options={BRAINS.map((b) => ({ id: b.id, label: b.label }))}
           onChange={(v) => put(`AI brain ${v}`, { reasoning_adapter: v })}
         />
-        <p className="mt-2 text-sm text-muted">{BRAINS.find((b) => b.id === brain)?.note}</p>
+        <p key={brain} className="mt-3 text-sm text-text animate-fade">{BRAINS.find((b) => b.id === brain)?.note}</p>
         <p className="text-xs text-muted">Applies to the next scenario run. Rules decide; the AI only reads and can add caution.</p>
       </Section>
 
-      <Section title="Autonomy">
+      <Section
+        id="autonomy"
+        icon={<IconShield className="h-4 w-4" />}
+        title="Autonomy"
+        subtitle="How far the agent may go on its own. Higher levels still pass every safety check."
+      >
         <Row label="Default level" hint="for new incidents; the kill switch forces L0">
           <div className="flex flex-wrap items-center gap-3">
             <Radio
@@ -366,7 +397,7 @@ export default function SettingsView() {
         <Row label="Level each action needs" hint="from agent.yaml (read-only here)">
           <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-sm">
             {Object.entries(cfg.agent.autonomy.per_action).map(([action, level]) => (
-              <span key={action}>
+              <span key={action} className="chip border-border-strong text-text">
                 {action} <span className="text-accent">{level}</span>
               </span>
             ))}

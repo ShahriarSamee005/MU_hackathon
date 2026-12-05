@@ -39,24 +39,27 @@ export default function AttributionCard({ attribution: a }: { attribution: Attri
   const human = a.author_type === "human" || a.author_type === "unknown";
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {attributed ? (
-        <div className="space-y-1">
-          <div className="text-xs font-semibold uppercase tracking-wider text-muted">
+        <div className="space-y-2 rounded-[12px] border border-border bg-surface-2/50 p-4">
+          <div className={`text-xs font-semibold uppercase tracking-wider ${a.wording === "caused_by" ? "text-bad" : "text-warn"}`}>
             {a.wording === "caused_by" ? "Caused by" : "Correlated with"}
           </div>
-          <div className="font-mono text-base font-semibold">
+          <div className="font-mono text-lg font-semibold text-text">
             {a.object_kind}/{a.object_name}
           </div>
-          <ul className="font-mono text-sm">
+          <ul className="space-y-1 font-mono text-sm">
             {a.fields.map((f) => (
-              <li key={f.field}>
-                <span className="text-muted">{f.field}</span>{" "}
-                <span className="text-ok">{f.previous_value}</span> → <span className="text-bad">{f.current_value}</span>
+              <li key={f.field} className="flex flex-wrap items-baseline gap-x-2">
+                <span className="text-muted">{f.field}</span>
+                <span className="rounded bg-ok/10 px-1.5 text-ok">{f.previous_value}</span>
+                <span className="text-faint">→</span>
+                <span className="rounded bg-bad/10 px-1.5 font-semibold text-bad">{f.current_value}</span>
               </li>
             ))}
           </ul>
-          <div className="text-sm text-muted">
+          <p className="text-xs text-faint">was → is now (the value restored by the fix is on the left)</p>
+          <div className="border-t border-border pt-2 text-sm text-muted">
             commit <span className="font-mono text-text">{a.change_event ?? "—"}</span> ·{" "}
             <span className="font-mono text-text">{shortAuthor(a.author)}</span>{" "}
             <span className={human ? "text-warn" : "text-muted"}>({a.author_type ?? "unknown"})</span>
@@ -64,7 +67,7 @@ export default function AttributionCard({ attribution: a }: { attribution: Attri
           </div>
         </div>
       ) : (
-        <div className="space-y-1">
+        <div className="space-y-2 rounded-[12px] border border-warn/40 bg-warn/[0.05] p-4">
           <div className="text-xs font-semibold uppercase tracking-wider text-warn">
             {a.outcome === "ranked" ? "Ranked, not confirmed" : "Abstained"} · needs review
           </div>
@@ -87,7 +90,7 @@ export default function AttributionCard({ attribution: a }: { attribution: Attri
 
       {(a.mechanism || a.failing_edge) && (
         <div className="text-sm">
-          <span className="text-muted">Mechanism </span>
+          <span className="text-muted">How it fails: </span>
           <span className="font-mono">{a.mechanism ? (MECHANISM[a.mechanism] ?? a.mechanism) : "—"}</span>
           {a.failing_edge && (
             <>
@@ -99,14 +102,14 @@ export default function AttributionCard({ attribution: a }: { attribution: Attri
       )}
 
       <div>
-        <div className="mb-1 text-xs text-muted">Evidence</div>
+        <div className="mb-1.5 text-xs font-medium text-muted">Evidence <span className="font-normal text-faint">· click a chip to open the raw record</span></div>
         <div className="flex flex-wrap gap-1.5">
           {a.evidence.length ? a.evidence.map((e, i) => <EvidenceChip key={`${e.id}-${i}`} ev={e} />) : <span className="text-muted">none</span>}
         </div>
       </div>
 
       <div>
-        <div className="mb-1 text-xs text-muted">Ruled out</div>
+        <div className="mb-1.5 text-xs font-medium text-muted">Ruled out <span className="font-normal text-faint">· other changes in the window and why they are not the cause</span></div>
         <RuledOutList items={a.ruled_out} />
       </div>
     </div>
