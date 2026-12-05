@@ -3,6 +3,9 @@
 import { int, pct } from "@/lib/format";
 import type { ObserveResult } from "@/lib/types";
 
+// Short display names for rule ids that do not fit the column; the full id stays in the tooltip.
+const RULE_LABEL: Record<string, string> = { "mesh-local-rate-limit": "rate-limit" };
+
 function Bar({ total, errors, scale, tone = "bg-info/40" }: { total: number; errors: number; scale: number; tone?: string }) {
   const w = scale > 0 ? (total / scale) * 100 : 0;
   const e = total > 0 ? (errors / total) * 100 : 0;
@@ -30,8 +33,11 @@ export default function ExclusionWaterfall({ observe }: { observe: ObserveResult
 
       {o.exclusions.map((x) => (
         <div key={x.rule_id} className="contents">
-          <span title={x.explain} className={`truncate font-mono text-xs ${x.enabled ? "text-text" : "text-muted line-through"}`}>
-            −{x.rule_id}
+          <span
+            title={`${x.rule_id}: ${x.explain}`}
+            className={`truncate font-mono text-xs ${x.enabled ? "text-text" : "text-muted line-through"}`}
+          >
+            −{RULE_LABEL[x.rule_id] ?? x.rule_id}
           </span>
           <div className="h-3 w-full rounded-full bg-surface-2" aria-hidden>
             <div
